@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sudokurs.no</title>
+<meta name="claude:search" content="Norsk nettside med gratis sudokukurs fra nybegynner til ekspert. Leksjoner med interaktive rutenett, prøv selv-oppgaver med tilbakemelding, 60 sudokuer med notater, angre og forklarende hint, oppgaver fra sudokuboka som åpnes med QR-koden i boka, og omtale av sudokubøkene. Gul og grafittgrå blyantstil med store ruter.">
+<meta name="description" content="Gratis sudokukurs på norsk, fra første rute til XY-wing. Lær én teknikk om gangen, prøv deg på ekte rutenett og få hint som forklarer hvorfor.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sudokurs.no">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:title" content="Lær sudoku, steg for steg">
+<meta property="og:description" content="Gratis kurs fra nybegynner til ekspert, med oppgaver du løser rett på siden.">
+<meta name="theme-color" content="#ffc72c">
+<link rel="icon" href="img/ikon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+<a class="hopp" href="#innhold" id="hopp">Hopp til innholdet</a>
+<header>
+  <a class="logo" href="#hjem"><img src="img/ikon.svg" alt="" width="34" height="34">Sudokurs<span>.no</span></a>
+  <nav aria-label="Hovedmeny">
+    <a href="#kurs">Kurs</a>
+    <a href="#oppgaver">Oppgaver</a>
+    <a href="#butikk">Bøker</a>
+  </nav>
+  <button id="kurvknapp" type="button" aria-haspopup="dialog">Kurv <b id="kurvant">0</b></button>
+</header>
+<main id="innhold" tabindex="-1"></main>
+<footer>
+  <div>
+    <p class="fl">Sudokurs.no</p>
+    <p>Gratis sudokukurs på norsk, laget av Erik Eggum. Drives av Eggum AS, som også står bak <a href="https://valdresbok.no">valdresbok.no</a>.</p>
+  </div>
+  <nav aria-label="Bunnmeny">
+    <a href="#kurs">Kurs</a><a href="#oppgaver">Oppgaver</a><a href="#butikk">Bøker</a><a href="#vilkar" id="vilkarlenke">Kjøpsvilkår</a><a href="#personvern">Personvern</a>
+  </nav>
+</footer>
+<dialog id="kurv" aria-labelledby="kurvtittel"></dialog>
+<noscript><p style="padding:2rem">Kurset og oppgavene trenger JavaScript. Slå det på i nettleseren og last siden på nytt.</p></noscript>
+<script src="js/motor.js"></script>
+<script src="js/data.js"></script>
+<script src="js/bok.js"></script>
+<script src="js/leksjoner.js"></script>
+<script src="js/butikk.js"></script>
+<script src="js/side.js"></script>
+</body>
+</html>
