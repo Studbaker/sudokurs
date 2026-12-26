@@ -18,7 +18,7 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px 2
 .logo{display:flex;align-items:center;gap:9px;font:800 1.35rem var(--h);text-decoration:none;margin-right:auto}.logo span{font-weight:500;margin-left:-9px}
 header nav{display:flex;gap:4px}header nav a{text-decoration:none;font-weight:600;padding:9px 12px;border-radius:8px}header nav a:hover,header nav a[aria-current]{background:var(--ink);color:#fff}
 #kurvknapp{border:2px solid var(--ink);background:#fff;border-radius:8px;padding:7px 12px;font-weight:600;min-height:44px}
-@media(max-width:620px){html{scroll-padding-top:124px}header{flex-wrap:wrap;padding-block:7px}header nav{order:3;width:100%;justify-content:space-between}header nav a{flex:1;text-align:center;padding:8px 4px}}
+@media(max-width:620px){html{scroll-padding-top:124px}header{flex-wrap:wrap;padding-block:7px}header nav{order:3;width:100%;justify-content:space-between}header nav a{flex:auto;text-align:center;padding:8px 6px}}
 
 .knapp{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 20px;border:2px solid var(--ink);border-radius:9px;background:#fff;color:var(--ink);font-weight:700;text-decoration:none}
 .knapp:hover{background:var(--lysgul)}.knapp.hoved{background:var(--ink);color:#fff}.knapp.hoved:hover{background:#3a434d}.knapp:disabled{opacity:.45;cursor:default}
