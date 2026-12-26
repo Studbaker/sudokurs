@@ -227,6 +227,17 @@ function kurs() {
   ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Kurset</h1><p style="margin-top:14px">Teknikkene bygger på hverandre, så begynn der du kjenner deg igjen. ${f ? `Du har fullført ${f} av ${LEKSJONER.length}.` : "Fremgangen huskes i nettleseren din, uten innlogging."}</p>${stige()}</div></section>${bokband()}`;
 }
 
+/* Kurset for ett nivå: #kurs-lett, #kurs-middels, #kurs-vanskelig og #kurs-ekspert er trykt som QR-koder i boka. Adressene må aldri endres. */
+function nivaakurs(id) {
+  const vi = NIVAA.findIndex(v => v.id === id), V = NIVAA[vi]; if (!V) return kurs();
+  const l = LEKSJONER.filter(l => l.nivaa === vi), n = l.find(l => !lager.leksjoner[l.id]), igang = l.some(l => lager.leksjoner[l.id]);
+  ut.innerHTML = `<section class="nivtopp band n${vi}"><div class="inn"><p><a href="#kurs">Hele kurset</a></p><h1 tabindex="-1">${vi ? "Teknikkene du trenger på " + V.navn : "Kurs for nybegynnere"}</h1></div></section>
+  <section class="band"><div class="inn stabel"><p>${["Ingen", "Én", "To", "Tre", "Fire"][l.length]} gratis leksjoner med eksempler du løser selv.</p>
+    <ol class="nivliste">${l.map(l => `<li><a href="#leksjon-${l.id}"><b>${l.navn}</b>${lager.leksjoner[l.id] ? "<small>Fullført</small>" : ""}<span>${l.ingress}</span></a></li>`).join("")}</ol>
+    <div class="rekke">${n ? `<a class="knapp hoved" href="#leksjon-${n.id}">${igang ? "Fortsett" : "Start"}: ${n.navn}</a><a class="knapp" href="#oppgave-${id}-1">Prøv en oppgave</a>` : `<a class="knapp hoved" href="#oppgave-${id}-1">Prøv en oppgave</a>`}</div>
+    ${vi ? `<p>Teknikkene bygger på dem fra nivåene under. Er du ny, <a href="#${vi > 1 ? "kurs-" + NIVAA[vi - 1].id : "leksjon-reglene"}">${vi > 1 ? "tar du " + NIVAA[vi - 1].navn + " først" : "begynner du med reglene"}</a>.</p>` : ""}</div></section>${bokinfo()}`;
+}
+
 /* ---------- Leksjon ---------- */
 function serOppgaver() {      // «ser»-leksjonen: hvilke av seks merkede ruter ser ruta?
   const B = M.lag(9), tom = Array(81).fill(0);
@@ -443,7 +454,7 @@ const tittel = () => { const h = location.hash.slice(1), t = $("h1", ut); docume
 function gaa() {
   const h = location.hash.slice(1), o = h.match(/^oppgave-([a-z]+)-(\d+)$/), bk = /^\d{6,}$/.test(h); if (h === "prov" || h === "innhold") return;
   tastlytter = null; if (dlg.open) dlg.close();
-  if (h.startsWith("leksjon-")) leksjon(h.slice(8)); else if (o) spill(o[1], +o[2]); else if (bk) bokside(h);
+  if (h.startsWith("leksjon-")) leksjon(h.slice(8)); else if (h.startsWith("kurs-")) nivaakurs(h.slice(5)); else if (o) spill(o[1], +o[2]); else if (bk) bokside(h);
   else ({ kurs, oppgaver, boka: oppgaver, butikk, vilkar: BUTIKK.aapen ? vilkar : butikk, personvern }[h] || hjem)();
   const aktiv = /^(kurs|leksjon)/.test(h) ? "#kurs" : bk || /^(oppgave|boka)/.test(h) ? "#oppgaver" : h === "butikk" ? "#butikk" : "";
   $$("header nav a").forEach(a => a.getAttribute("href") === aktiv ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
