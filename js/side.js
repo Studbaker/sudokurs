@@ -4,7 +4,7 @@ const M = Motor, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = docum
 const ut = $("#innhold"), NOKKEL = "sudokurs.v1";
 let lager = {};
 try { lager = JSON.parse(localStorage.getItem(NOKKEL) || "{}") || {}; } catch (e) {}
-for (const k of ["leksjoner", "lost", "spill", "kurv", "bok"]) if (!lager[k] || typeof lager[k] !== "object") lager[k] = {};
+for (const k of ["leksjoner", "lost", "spill", "kurv", "bok", "aar"]) if (!lager[k] || typeof lager[k] !== "object") lager[k] = {};
 const lagre = () => { try { localStorage.setItem(NOKKEL, JSON.stringify(lager)); } catch (e) {} };
 /* Et brett til skjermen. x: { n, diagonal, bur, sett }. sett er navnet på en bildeserie i BILDER, der bilde 1 står for tallet 1. */
 const lagBrett = ({ n = 9, diagonal, bur, sett }) => { const S = sett && BILDER[sett]; const B = M.lag(diagonal || bur || S ? { n, diagonal, bur, ord: S && S.map(b => b.navn) } : n); return S ? { ...B, bilder: S.map(b => b.svg) } : B; };
@@ -355,7 +355,7 @@ function leksjon(id) {
   const pr = $$(".prikker button", P);
   const start = i => { pr.forEach((b, j) => { b.toggleAttribute("aria-current", j === i); b.classList.toggle("ok", gjort.has(j)); });
     Prove($("[data-p]", P), oppg[i], N => { gjort.add(i); pr[i].classList.add("ok"); const igjen = oppg.findIndex((_, j) => !gjort.has(j));
-      if (igjen < 0) { lager.leksjoner[L.id] = 1; lagre(); N.innerHTML = `<p style="width:100%"><b>Leksjonen er fullført.</b></p>${videre}`; }
+      if (igjen < 0) { if (!lager.leksjoner[L.id]) tell("leksjon", L.navn); lager.leksjoner[L.id] = 1; lagre(); N.innerHTML = `<p style="width:100%"><b>Leksjonen er fullført.</b></p>${videre}`; }
       else { N.innerHTML = `<button class="knapp hoved" type="button">Neste oppgave</button>`; N.firstChild.onclick = () => { start(igjen); $("#prov").scrollIntoView(); }; } }); };
   pr.forEach((b, i) => b.onclick = () => start(i)); start(0);
   const S = document.createElement("section"); S.className = "band"; S.innerHTML = `<div class="inn rekke">${nr ? `<a class="knapp" href="#leksjon-${REKKE[nr - 1].id}">Forrige: ${REKKE[nr - 1].navn}</a>` : ""}${neste ? `<a class="knapp" href="#leksjon-${neste.id}">Neste: ${neste.navn}</a>` : ""}</div>`; ut.append(S);
@@ -390,16 +390,42 @@ async function bokoppgave(kode) {         // gir { nokkel, nr, tittel, nivaa, fa
 function aapnet() {
   const B = {}; if (!lager.titler || typeof lager.titler !== "object") lager.titler = {};
   for (const [n, k] of Object.entries(lager.bok)) { const m = n.match(/^(?:(j)|([a-z]+):)?(\d+)$/); if (!m || !/^\d{15}$/.test(k)) continue;
-    const [, j, b, nr] = m, o = b && lager.titler[n] || {}; (B[j ? "Valdres-sudoku junior" : b ? o.tittel || "Sudokubok" : "Valdres-sudoku"] ||= []).push({ nr: +nr, kode: k, navn: o.navn || nr, lost: lager.lost[j ? "junior-" + nr : b ? `bok.${b}-${nr}` : "bok-" + nr] }); }
+    const [, j, b, nr] = m; if (b === "aar") continue; const o = b && lager.titler[n] || {}; (B[j ? "Valdres-sudoku junior" : b ? o.tittel || "Sudokubok" : "Valdres-sudoku"] ||= []).push({ nr: +nr, kode: k, navn: o.navn || nr, lost: lager.lost[j ? "junior-" + nr : b ? `bok.${b}-${nr}` : "bok-" + nr] }); }
   return Object.entries(B).map(([t, l]) => [t, l.sort((a, b) => a.nr - b.nr)]);
 }
+/* ---------- Årsoversikten til Årets sudoku-utfordring ---------- */
+/* #aar er trykt i boka og må aldri endres. Løst på nett: lager.lost["bok.aar-N"]. Løst på papir, merket av leseren selv: lager.aar[N]. */
+const DAGER = 365, dagPaaNett = n => lager.lost["bok.aar-" + n], dagLost = n => dagPaaNett(n) || lager.aar[n];
+const harAar = () => Object.keys(lager.bok).some(k => k.startsWith("aar:")) || Object.keys(lager.aar).length > 0;
+function aaret() {
+  const alle = [...Array(DAGER)].map((_, i) => i + 1), rute = n => `<button type="button" data-dag="${n}" aria-pressed="false">${n}</button>`;
+  const blokk = i => { const l = alle.slice(i * 28, i * 28 + 28); return `<section><h2>${l.length > 1 ? `Dag ${l[0]} til ${l.at(-1)}` : `Dag ${l[0]}`}</h2><div class="dager">${l.map(rute).join("")}</div></section>`; };
+  ut.innerHTML = `<section class="nivtopp band n1"><div class="inn"><h1 tabindex="-1">Årets sudoku-utfordring</h1><p data-antall></p><div class="fremdrift" aria-hidden="true"><i></i></div></div></section>
+  <section class="band"><div class="inn stabel"><p>Dager du løser her på siden, blir merket av seg selv. Løser du på papir, trykker du på dagen og merker den selv.</p><div class="rekke"><button class="knapp hoved" type="button" data-neste-dag></button></div><p class="liten">Oversikten huskes i nettleseren på denne enheten, uten innlogging. Den følger ikke med til en annen mobil eller PC.</p></div></section>
+  <section class="band papir"><div class="inn aar">${alle.filter(n => n % 28 === 1).map((_, i) => blokk(i)).join("")}</div></section><div class="dagvalg" data-valg role="region" aria-label="Valgt dag" hidden></div>`;
+  let valgt = 0; const kn = $$("[data-dag]", ut), P = $("[data-valg]"), N = $("[data-neste-dag]");
+  const tegn = () => {
+    const lost = alle.filter(dagLost), neste = alle.find(n => !dagLost(n));
+    $("[data-antall]").textContent = lost.length === DAGER ? "Alle 365 dagene er løst. Gratulerer!" : lost.length ? `${lost.length} av ${DAGER} dager er løst.` : "Ingen dager er løst ennå. Begynn når du vil.";
+    $(".fremdrift i").style.width = lost.length / DAGER * 100 + "%";
+    N.hidden = !neste; if (neste) { N.textContent = `Gå til dag ${neste}`; N.onclick = () => { velg(neste); kn[neste - 1].scrollIntoView({ block: "center" }); kn[neste - 1].focus({ preventScroll: true }); }; }
+    kn.forEach((b, i) => { const n = i + 1, l = dagLost(n), aapen = lager.bok["aar:" + n]; b.className = l ? "lost" : aapen ? "aapen" : ""; b.setAttribute("aria-pressed", valgt === n); b.setAttribute("aria-label", `Dag ${n}${l ? ", løst" : aapen ? ", åpnet" : ""}`); });
+    P.hidden = !valgt; if (!valgt) return;
+    const kode = lager.bok["aar:" + valgt], nett = dagPaaNett(valgt), papir = lager.aar[valgt];
+    P.innerHTML = `<div class="inn"><p><b>Dag ${valgt}</b> ${nett ? "er løst på nett." : papir ? "er merket som løst." : kode ? "er åpnet, men ikke løst." : "er ikke løst."}${kode || papir ? "" : " Skann QR-koden i boka for å løse den her."}</p><div class="rekke">${/^\d{15}$/.test(kode) ? `<a class="knapp" href="#${kode}">Åpne dag ${valgt}</a>` : ""}${nett ? "" : `<button class="knapp${papir ? "" : " hoved"}" type="button" data-merk>${papir ? "Fjern merket" : "Merk som løst"}</button>`}<button class="knapp" type="button" data-lukkdag>Lukk</button></div></div>`;
+  };
+  const velg = n => { valgt = n; tegn(); };
+  kn.forEach((b, i) => b.onclick = () => velg(valgt === i + 1 ? 0 : i + 1));
+  P.onclick = e => { const n = valgt; if (e.target.closest("[data-merk]")) { if (lager.aar[n]) delete lager.aar[n]; else lager.aar[n] = 1; lagre(); tegn(); $("[data-merk]").focus({ preventScroll: true }); } else if (e.target.closest("[data-lukkdag]")) { velg(0); kn[n - 1].focus({ preventScroll: true }); } };
+  tegn();
+}
 const rens = t => String(t).replace(/[<>&"]/g, "");
-const bokinfo = () => `<section class="band gul" id="boka"><div class="inn stabel"><h2>Har du boka?</h2><p>Ved hver oppgave i sudokubøkene våre står det en QR-kode. Skann den med kameraet på mobilen, så åpner den samme oppgaven her.</p>${aapnet().length ? `<p><b>Oppgaver du har åpnet på denne enheten</b></p>${aapnet().map(([t, l]) => `<h3>${rens(t)}</h3><div class="aapnet">${l.map(o => `<a href="#${o.kode}">${rens(o.navn)}${o.lost ? "<small>løst</small>" : ""}</a>`).join("")}</div>`).join("")}` : ""}</div></section>`;
+const bokinfo = () => `<section class="band gul" id="boka"><div class="inn stabel"><h2>Har du boka?</h2><p>Ved hver oppgave i sudokubøkene våre står det en QR-kode. Skann den med kameraet på mobilen, så åpner den samme oppgaven her.</p>${aapnet().length ? `<p><b>Oppgaver du har åpnet på denne enheten</b></p>${aapnet().map(([t, l]) => `<h3>${rens(t)}</h3><div class="aapnet">${l.map(o => `<a href="#${o.kode}">${rens(o.navn)}${o.lost ? "<small>løst</small>" : ""}</a>`).join("")}</div>`).join("")}` : ""}${harAar() ? `<p><a class="knapp" href="#aar">Se årsoversikten til Årets sudoku-utfordring</a></p>` : ""}</div></section>`;
 async function bokside(kode) {
   ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Åpner oppgaven …</h1></div></section>`;
   let o = null, nett = false; try { o = await bokoppgave(kode); } catch (e) { nett = true; }
   if (location.hash.slice(1) !== kode) return;      // leseren har gått videre
-  if (o) { lager.bok[o.nokkel] = kode; aapnet(); if (o.bok) lager.titler[o.nokkel] = { tittel: o.tittel, ...(o.navn && { navn: o.navn }) }; lagre(); spill(null, o.nr, o); }
+  if (o) { if (!lager.bok[o.nokkel]) tell("aapnet", o.tittel); lager.bok[o.nokkel] = kode; aapnet(); if (o.bok) lager.titler[o.nokkel] = { tittel: o.tittel, ...(o.navn && { navn: o.navn }) }; lagre(); spill(null, o.nr, o); }
   else if (nett) { ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Fikk ikke hentet oppgaven</h1><p>Sjekk at du er på nett, og prøv igjen.</p><div class="rekke"><button class="knapp hoved" type="button" data-igjen>Prøv igjen</button></div></div></section>`; $("[data-igjen]").onclick = () => bokside(kode); }
   else ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Fant ikke oppgaven</h1><p>QR-koden ble ikke lest riktig. Skann den en gang til, i godt lys og med hele koden i bildet.</p><div class="rekke"><a class="knapp hoved" href="#oppgaver">Se de andre oppgavene</a></div></div></section>`;
   tittel();
@@ -467,9 +493,9 @@ function spill(niv, nr, bok) {              // bok: oppgaven fra bokoppgave() n�
     if (S.v.includes(0)) return;
     const gale = S.v.flatMap((v, i) => v !== los[i] ? [i] : []);
     if (gale.length) { feil = new Set(gale); si(`Alle rutene er fylt, men ${gale.length} ${gale.length === 1 ? "tall stemmer" : "tall stemmer"} ikke. De er røde.`, "nei"); return tegn(); }
-    ferdig = true; hint = null; valgt = -1; lager.lost[id] = 1; delete lager.spill[id]; if (id === "ekspert-1") lager.leksjoner.arbeidsrekkefolge = 1; lagre(); tegn();
+    ferdig = true; hint = null; valgt = -1; if (!lager.lost[id]) tell("lost", bok ? bok.tittel : "På nett, " + (E ? SPOR[niv].navn : V.navn).toLowerCase()); lager.lost[id] = 1; delete lager.spill[id]; if (id === "ekspert-1") lager.leksjoner.arbeidsrekkefolge = 1; lagre(); tegn();
     si(id === "ekspert-1" ? "Løst! Du har bestått eksamen, og du kan nå alle teknikkene i kurset." : liten ? "Bra jobbet! Alt er riktig." : "Løst! Alle tallene er riktige.", "ok");
-    H.innerHTML = bok ? `<p>Skann QR-koden ved neste oppgave i boka for å fortsette.</p><a class="knapp" href="#oppgaver">Flere oppgaver på nett</a>` : nr < antallNiv ? `<a class="knapp hoved" href="#oppgave-${niv}-${nr + 1}">Neste oppgave</a><a class="knapp" href="#oppgaver">Alle oppgaver</a>` : `<a class="knapp hoved" href="#oppgaver">Velg et nytt nivå</a><a class="knapp" href="#butikk">200 til i boka</a>`;
+    H.innerHTML = bok ? `<p>Skann QR-koden ved neste oppgave i boka for å fortsette.</p>${bok.bok === "aar" ? `<a class="knapp hoved" href="#aar">Se årsoversikten</a>` : ""}<a class="knapp" href="#oppgaver">Flere oppgaver på nett</a>` : nr < antallNiv ? `<a class="knapp hoved" href="#oppgave-${niv}-${nr + 1}">Neste oppgave</a><a class="knapp" href="#oppgaver">Alle oppgaver</a>` : `<a class="knapp hoved" href="#oppgaver">Velg et nytt nivå</a><a class="knapp" href="#butikk">200 til i boka</a>`;
   }
   function gi() {
     if (ferdig) return;
@@ -549,7 +575,7 @@ function vilkar() {
   ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Kjøpsvilkår</h1><div class="jus"><div><h3>Selger</h3><p>${selger}. E-post: ${epost()}.</p></div><div><h3>Pris og betaling</h3><p>Prisene står i norske kroner. Frakten er ${kr(BUTIKK.frakt)} per bestilling og vises i kurven før du betaler. Du betaler med kort eller Vipps i Stripes kasse.</p></div><div><h3>Levering</h3><p>Bøkene sendes med Posten fra Leira innen tre virkedager, til adresser i Norge. Du får kvittering på e-post.</p></div><div><h3>Angrerett</h3><p>Du har 14 dagers angrerett fra du mottar boka (angrerettloven). Gi beskjed på e-post og send boka tilbake i samme stand. Du betaler returporto. Vi betaler tilbake hele kjøpesummen, også frakten ut, innen 14 dager etter at vi har fått beskjed.</p></div><div><h3>Feil og skader</h3><p>Er boka skadet eller trykket feil, sender vi en ny uten kostnad for deg. Du har reklamasjonsrett etter forbrukerkjøpsloven. Blir vi ikke enige, kan du klage til <a href="https://www.forbrukertilsynet.no">Forbrukertilsynet</a>.</p></div></div></div></section>`;
 }
 function personvern() {
-  ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Personvern</h1><div class="jus"><div><h3>Hvem er ansvarlig</h3><p>${selger}. Spørsmål sendes til ${epost()}.</p></div><div><h3>Kurset og oppgavene</h3><p>Fremgangen din, påbegynte oppgaver${BUTIKK.aapen ? " og kurven" : " og valg"} lagres bare i din egen nettleser. Ingenting av det sendes til oss, og du trenger ingen konto. Sletter du nettleserdata, forsvinner det.</p></div>${BUTIKK.aapen ? `<div><h3>Når du kjøper en bok</h3><p>Stripe tar imot betalingen og sender oss navn, adresse, e-post og telefonnummer. Vi bruker opplysningene til å sende boka og svare på spørsmål. Bestillingen føres i et regneark hos Google. Opplysninger i regnskapet oppbevares så lenge bokføringsloven krever.</p></div>` : ""}<div><h3>Nettsiden</h3><p>Siden bruker ingen informasjonskapsler. Den driftes av GitHub Pages, og skrifttypene hentes fra Google Fonts. Begge ser IP-adressen din når siden lastes.</p></div><div><h3>Dine rettigheter</h3><p>Du kan be om innsyn, retting og sletting ved å sende en e-post. Du kan klage til <a href="https://www.datatilsynet.no">Datatilsynet</a>.</p></div></div></div></section>`;
+  ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Personvern</h1><div class="jus"><div><h3>Hvem er ansvarlig</h3><p>${selger}. Spørsmål sendes til ${epost()}.</p></div><div><h3>Kurset og oppgavene</h3><p>Fremgangen din, påbegynte oppgaver${BUTIKK.aapen ? " og kurven" : " og valg"} lagres bare i din egen nettleser, og du trenger ingen konto. Sletter du nettleserdata, forsvinner det.${TELLER.url ? "" : " Ingenting av det sendes til oss."}</p></div>${TELLER.url ? `<div><h3>Teller</h3><p>Vi teller besøk, fullførte leksjoner og hvor mange oppgaver som blir åpnet og løst. For hvert besøk noterer vi tidspunktet, siden, hvor du kom fra, og om du bruker mobil, nettbrett eller PC. Vi lagrer ikke IP-adressen, og ingenting kjenner deg igjen til neste besøk. Tallene føres i et regneark hos Google.</p></div>` : ""}${BUTIKK.aapen ? `<div><h3>Når du kjøper en bok</h3><p>Stripe tar imot betalingen og sender oss navn, adresse, e-post og telefonnummer. Vi bruker opplysningene til å sende boka og svare på spørsmål. Bestillingen føres i et regneark hos Google. Opplysninger i regnskapet oppbevares så lenge bokføringsloven krever.</p></div>` : ""}<div><h3>Nettsiden</h3><p>Siden bruker ingen informasjonskapsler. Den driftes av GitHub Pages, og skrifttypene hentes fra Google Fonts. Begge ser IP-adressen din når siden lastes.</p></div><div><h3>Dine rettigheter</h3><p>Du kan be om innsyn, retting og sletting ved å sende en e-post. Du kan klage til <a href="https://www.datatilsynet.no">Datatilsynet</a>.</p></div></div></div></section>`;
 }
 
 /* ---------- Ruting ---------- */
@@ -559,8 +585,8 @@ function gaa() {
   const h = location.hash.slice(1), o = h.match(/^oppgave-([a-z]+)-(\d+)$/), bk = /^\d{6,}$/.test(h); if (h === "prov" || h === "innhold") return;
   tastlytter = null; if (dlg.open) dlg.close();
   if (h.startsWith("leksjon-")) leksjon(h.slice(8)); else if (h.startsWith("kurs-")) nivaakurs(h.slice(5)); else if (o) spill(o[1], +o[2]); else if (bk) bokside(h);
-  else ({ kurs, oppgaver, boka: oppgaver, butikk, vilkar: BUTIKK.aapen ? vilkar : butikk, personvern }[h] || hjem)();
-  const aktiv = /^(kurs|leksjon)/.test(h) ? "#kurs" : bk || /^(oppgave|boka)/.test(h) ? "#oppgaver" : h === "butikk" ? "#butikk" : "";
+  else ({ kurs, oppgaver, aar: aaret, boka: oppgaver, butikk, vilkar: BUTIKK.aapen ? vilkar : butikk, personvern }[h] || hjem)();
+  const aktiv = /^(kurs|leksjon)/.test(h) ? "#kurs" : bk || /^(oppgave|boka|aar$)/.test(h) ? "#oppgaver" : h === "butikk" ? "#butikk" : "";
   $$("header nav a").forEach(a => a.getAttribute("href") === aktiv ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const t = $("h1", ut); tittel();
   if (!forste) { scrollTo(0, 0); t && t.focus({ preventScroll: true }); }
