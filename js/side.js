@@ -398,10 +398,10 @@ function aapnet() {
 const DAGER = 365, dagPaaNett = n => lager.lost["bok.aar-" + n], dagLost = n => dagPaaNett(n) || lager.aar[n];
 const harAar = () => Object.keys(lager.bok).some(k => k.startsWith("aar:")) || Object.keys(lager.aar).length > 0;
 function aaret() {
-  const alle = [...Array(DAGER)].map((_, i) => i + 1), rute = n => `<button type="button" data-dag="${n}" aria-pressed="false">${n}</button>`;
-  const blokk = i => { const l = alle.slice(i * 28, i * 28 + 28); return `<section><h2>${l.length > 1 ? `Dag ${l[0]} til ${l.at(-1)}` : `Dag ${l[0]}`}</h2><div class="dager">${l.map(rute).join("")}</div></section>`; };
+  const alle = [...Array(DAGER)].map((_, i) => i + 1), rute = n => `<button type="button" data-dag="${n}" aria-pressed="false">${n}</button>`, ekstra = n => n === DAGER ? "Finalen" : n % 7 ? "" : "Ukas nøtt";
+  const blokk = i => { const l = alle.slice(i * 28, i * 28 + 28); return `<section><h2>${l.length > 1 ? `Etappe ${i + 1} <small>uke ${i * 4 + 1} til ${i * 4 + 4}</small>` : "Finalen <small>dag 365</small>"}</h2><div class="dager">${l.map(rute).join("")}</div></section>`; };
   ut.innerHTML = `<section class="nivtopp band n1"><div class="inn"><h1 tabindex="-1">Årets sudoku-utfordring</h1><p data-antall></p><div class="fremdrift" aria-hidden="true"><i></i></div></div></section>
-  <section class="band"><div class="inn stabel"><p>Dager du løser her på siden, blir merket av seg selv. Løser du på papir, trykker du på dagen og merker den selv.</p><div class="rekke"><button class="knapp hoved" type="button" data-neste-dag></button></div><p class="liten">Oversikten huskes i nettleseren på denne enheten, uten innlogging. Den følger ikke med til en annen mobil eller PC.</p></div></section>
+  <section class="band"><div class="inn stabel"><p>Dager du løser her på siden, blir merket av seg selv. Har du løst en dag i boka, trykker du på dagen og merker den selv. De grå rutene er ukas nøtt.</p><div class="rekke"><button class="knapp hoved" type="button" data-neste-dag></button></div><p class="liten">Oversikten huskes i nettleseren på denne enheten, uten innlogging. Den følger ikke med til en annen mobil eller PC.</p></div></section>
   <section class="band papir"><div class="inn aar">${alle.filter(n => n % 28 === 1).map((_, i) => blokk(i)).join("")}</div></section><div class="dagvalg" data-valg role="region" aria-label="Valgt dag" hidden></div>`;
   let valgt = 0; const kn = $$("[data-dag]", ut), P = $("[data-valg]"), N = $("[data-neste-dag]");
   const tegn = () => {
@@ -409,10 +409,10 @@ function aaret() {
     $("[data-antall]").textContent = lost.length === DAGER ? "Alle 365 dagene er løst. Gratulerer!" : lost.length ? `${lost.length} av ${DAGER} dager er løst.` : "Ingen dager er løst ennå. Begynn når du vil.";
     $(".fremdrift i").style.width = lost.length / DAGER * 100 + "%";
     N.hidden = !neste; if (neste) { N.textContent = `Gå til dag ${neste}`; N.onclick = () => { velg(neste); kn[neste - 1].scrollIntoView({ block: "center" }); kn[neste - 1].focus({ preventScroll: true }); }; }
-    kn.forEach((b, i) => { const n = i + 1, l = dagLost(n), aapen = lager.bok["aar:" + n]; b.className = l ? "lost" : aapen ? "aapen" : ""; b.setAttribute("aria-pressed", valgt === n); b.setAttribute("aria-label", `Dag ${n}${l ? ", løst" : aapen ? ", åpnet" : ""}`); });
+    kn.forEach((b, i) => { const n = i + 1, l = dagLost(n), aapen = lager.bok["aar:" + n]; b.className = l ? "lost" : aapen ? "aapen" : ekstra(n) ? "nott" : ""; b.setAttribute("aria-pressed", valgt === n); b.setAttribute("aria-label", `Dag ${n}${ekstra(n) ? ", " + ekstra(n).toLowerCase() : ""}${l ? ", løst" : aapen ? ", åpnet" : ""}`); });
     P.hidden = !valgt; if (!valgt) return;
     const kode = lager.bok["aar:" + valgt], nett = dagPaaNett(valgt), papir = lager.aar[valgt];
-    P.innerHTML = `<div class="inn"><p><b>Dag ${valgt}</b> ${nett ? "er løst på nett." : papir ? "er merket som løst." : kode ? "er åpnet, men ikke løst." : "er ikke løst."}${kode || papir ? "" : " Skann QR-koden i boka for å løse den her."}</p><div class="rekke">${/^\d{15}$/.test(kode) ? `<a class="knapp" href="#${kode}">Åpne dag ${valgt}</a>` : ""}${nett ? "" : `<button class="knapp${papir ? "" : " hoved"}" type="button" data-merk>${papir ? "Fjern merket" : "Merk som løst"}</button>`}<button class="knapp" type="button" data-lukkdag>Lukk</button></div></div>`;
+    P.innerHTML = `<div class="inn"><p><b>Dag ${valgt}${ekstra(valgt) ? ", " + ekstra(valgt).toLowerCase() : ""}</b> ${nett ? "er løst på nett." : papir ? "er merket som løst." : kode ? "er åpnet, men ikke løst." : "er ikke løst."}${kode || papir ? "" : " Skann QR-koden i boka for å løse den her."}</p><div class="rekke">${/^\d{15}$/.test(kode) ? `<a class="knapp" href="#${kode}">Åpne dag ${valgt}</a>` : ""}${nett ? "" : `<button class="knapp${papir ? "" : " hoved"}" type="button" data-merk>${papir ? "Fjern merket" : "Merk som løst"}</button>`}<button class="knapp" type="button" data-lukkdag>Lukk</button></div></div>`;
   };
   const velg = n => { valgt = n; tegn(); };
   kn.forEach((b, i) => b.onclick = () => velg(valgt === i + 1 ? 0 : i + 1));
@@ -420,7 +420,7 @@ function aaret() {
   tegn();
 }
 const rens = t => String(t).replace(/[<>&"]/g, "");
-const bokinfo = () => `<section class="band gul" id="boka"><div class="inn stabel"><h2>Har du boka?</h2><p>Ved hver oppgave i sudokubøkene våre står det en QR-kode. Skann den med kameraet på mobilen, så åpner den samme oppgaven her.</p>${aapnet().length ? `<p><b>Oppgaver du har åpnet på denne enheten</b></p>${aapnet().map(([t, l]) => `<h3>${rens(t)}</h3><div class="aapnet">${l.map(o => `<a href="#${o.kode}">${rens(o.navn)}${o.lost ? "<small>løst</small>" : ""}</a>`).join("")}</div>`).join("")}` : ""}${harAar() ? `<p><a class="knapp" href="#aar">Se årsoversikten til Årets sudoku-utfordring</a></p>` : ""}</div></section>`;
+const bokinfo = () => `<section class="band gul" id="boka"><div class="inn stabel"><h2>Har du boka?</h2><p>Ved hver oppgave i sudokubøkene våre står det en QR-kode. Skann den med kameraet på mobilen, så åpner den samme oppgaven her.</p>${aapnet().length ? `<p><b>Oppgaver du har åpnet på denne enheten</b></p>${aapnet().map(([t, l]) => `<h3>${rens(t)}</h3><div class="aapnet">${l.map(o => `<a href="#${o.kode}">${rens(o.navn)}${o.lost ? "<small>løst</small>" : ""}</a>`).join("")}</div>`).join("")}` : ""}<p>${harAar() ? `<a class="knapp" href="#aar">Se årsoversikten til Årets sudoku-utfordring</a>` : `Har du Årets sudoku-utfordring? <a href="#aar">Se årsoversikten</a>.`}</p></div></section>`;
 async function bokside(kode) {
   ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Åpner oppgaven …</h1></div></section>`;
   let o = null, nett = false; try { o = await bokoppgave(kode); } catch (e) { nett = true; }
