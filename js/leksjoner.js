@@ -64,3 +64,18 @@ const LEKSJONER = [
     ingress: "De beste løserne har en fast rekkefølge, og begynner på nytt hver gang noe endrer seg.",
     tekst: [], tips: ["Stryk kandidater med en gang. Glemte kandidater skjuler mønstrene.", "Ta en pause når du står fast. Ofte ser du neste trekk når du kommer tilbake.", "Ikke gjett. En feil gjetning merkes først mange tall senere."] },
 ];
+/* Kurset for Valdres-sudoku junior, #kurs-junior. Rutenettene har 6 x 6 ruter, og eksemplene ligger i junior.js. */
+const JUNIOR = [
+  { id: "junior-siste-ledige-rute", nivaa: 0, navn: "Siste ledige rute", eks: "jsiste", demo: 1,
+    ingress: "Mangler det bare ett tall i en rad, kolonne eller boks, vet du hvilket det er.",
+    tekst: ["En Junior-sudoku har seks rader, seks kolonner og seks bokser. Hver av dem skal ha tallene 1 til 6. Tell og se hvilket som mangler."],
+    tips: ["Se etter rader, kolonner og bokser som er nesten fulle.", "Hver gang du fyller inn et tall, kan det bli lettere å finne det neste."] },
+  { id: "junior-hvor-kan-tallet-staa", nivaa: 0, navn: "Hvor kan tallet stå?", eks: "jhs", demo: 1,
+    ingress: "Velg et tall og en boks, og finn den eneste ruta tallet kan stå i.",
+    tekst: ["To like tall kan aldri stå i samme rad, kolonne eller boks. Derfor sperrer tallene som alt står der. Teknikken heter skjult singel."],
+    tips: ["Begynn med tallet som står flest ganger.", "Gå gjennom alle seks boksene for ett tall før du tar det neste."] },
+  { id: "junior-hvilket-tall-mangler", nivaa: 0, navn: "Hvilket tall mangler?", eks: "jns", demo: 1,
+    ingress: "Se på én tom rute om gangen. Er bare ett tall mulig, må det stå der.",
+    tekst: ["Tell tallene i raden, kolonnen og boksen til ruta. Finner du fem ulike tall, er det sjette svaret. Teknikken heter naken singel."],
+    tips: ["Let der rad, kolonne og boks til sammen har mange ulike tall.", "Skriv små tall i ruta hvis du ikke klarer å huske alle."] },
+];

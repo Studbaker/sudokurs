@@ -14,5 +14,5 @@ const BOKER = [
     tekst: ["Femti oppgaver på hvert nivå, fra Lett til Ekspert, to på hver side med god plass til notater. Teknikkene lærer du gratis her på siden, og boka har en QR-kode til kurset for hvert nivå.", "Står du fast, slår du opp et spørsmål om Valdres bak i boka. Svarer du riktig, får du et tall. Hintene er frivillige, og alle oppgavene kan løses uten.", "Alle oppgavene kan også løses her på siden. Skann QR-koden ved oppgaven, så åpner den på mobilen."] },
   { id: "valdres-sudoku-junior", tittel: "Valdres-sudoku junior", under: "144 oppgaver i 6 × 6, fra lett til vanskelig", pris: 179, bilde: "img/junior.jpg",
     fakta: [["144", "oppgaver"], ["3", "nivåer"], ["A4", "store ruter"]],
-    tekst: ["Seks rader, seks kolonner og tallene 1 til 6. En fin start for barn, og for voksne som vil ha noe kort til kaffen.", "Regler og tips med tegnede eksempler står først i boka, og fasiten bakerst."] },
+    tekst: ["Seks rader, seks kolonner og tallene 1 til 6. En fin start for barn, og for voksne som vil ha noe kort til kaffen.", "Reglene står først i boka og fasiten bakerst. QR-koder åpner hver oppgave her på siden, og et eget lite kurs lærer bort teknikkene."] },
 ];
