@@ -79,3 +79,50 @@ const JUNIOR = [
     tekst: ["Tell tallene i raden, kolonnen og boksen til ruta. Finner du fem ulike tall, er det sjette svaret. Teknikken heter naken singel."],
     tips: ["Let der rad, kolonne og boks til sammen har mange ulike tall.", "Skriv små tall i ruta hvis du ikke klarer å huske alle."] },
 ];
+
+/* Kursene for de andre typene sudoku. n: størrelsen, farge: 0 blå, 1 grønn, 2 gul, 3 oransje, 4 vinrød, ov: første øvingsoppgave.
+   Navnene foran kolon er adressene (#kurs-forste og så videre). De er trykt i bøkene og må aldri endres. */
+const SPOR = {
+  forste: { navn: "Min første sudoku", tittel: "Lær din første sudoku", kort: "Fire ganger fire ruter, med bilder og tallene 1 til 4. For de minste.", farge: 1, n: 4, ov: "#oppgave-forste-1",
+    regel: ["Hver rad, kolonne og boks skal ha alle fire bildene. Hvert bilde skal stå der én gang.", "Les gjerne høyt sammen. Når bildene går greit, gjør dere det samme med tallene 1 til 4."],
+    leksjoner: [
+      { id: "forste-hvilket-bilde-mangler", navn: "Hvilket bilde mangler?", eks: "fsiste", demo: 1, ingress: "Tre av bildene er der. Hvilket mangler?",
+        tekst: ["En rad går bortover. En kolonne går nedover. En boks er fire ruter med tykk strek rundt."], tips: ["Se etter en rad, kolonne eller boks med bare én tom rute.", "Pek på bildene og si navnene høyt."] },
+      { id: "forste-hvor-skal-bildet-staa", navn: "Hvor skal bildet stå?", eks: "fhvor", demo: 1, ingress: "Velg ett bilde og én boks. Finn den eneste ruta bildet kan stå i.",
+        tekst: ["Det samme bildet kan ikke stå to ganger i samme rad eller kolonne. Derfor kan vi krysse ut noen ruter."], tips: ["Velg bildet dere ser flest ganger.", "Dra fingeren bortover raden og nedover kolonnen."] },
+      { id: "forste-med-tall", navn: "Nå med tall", eks: "fhva", demo: 1, ingress: "Tallene 1, 2, 3 og 4 virker akkurat som bildene.",
+        tekst: ["Se på én tom rute. Hvilke tall står i raden, kolonnen og boksen? Tallet som mangler, skal stå i ruta."], tips: ["Tell 1, 2, 3, 4 og se hvilket som mangler.", "Dere trenger ikke regne."] },
+    ] },
+  junior: { navn: "Junior", tittel: "Lær å løse Junior-sudoku", kort: "Seks ganger seks ruter og tallene 1 til 6.", farge: 0, n: 6, ov: "#oppgave-nybegynner-1",
+    regel: ["Hver rad, kolonne og boks skal ha tallene 1 til 6, og hvert tall skal stå der én gang."], leksjoner: JUNIOR },
+  mester: { navn: "Mester", tittel: "Teknikkene for mestere", kort: "XYZ-wing, sverdfisk og enkel fargelegging, for deg som kan XY-wing.", farge: 4, n: 9, ov: "#oppgave-mester-1",
+    regel: ['Dette er tre teknikker over ekspertnivået. De bygger på <a href="#leksjon-x-wing">X-wing</a> og <a href="#leksjon-xy-wing">XY-wing</a>, så ta dem først.'],
+    leksjoner: [
+      { id: "xyz-wing", navn: "XYZ-wing", eks: "xyzwing", demo: 1, ingress: "En XY-wing der midtruta har alle tre kandidatene.",
+        tekst: ["Én av de tre rutene må få tallet de har felles. Ruter som ser alle tre, kan derfor ikke ha det."], tips: ["Let etter en rute med tre kandidater. Den er midtruta.", "Vingene har to kandidater hver, og begge parene finnes i midtruta.", "Strykningen skjer nær midtruta, som regel i samme boks."] },
+      { id: "sverdfisk", navn: "Sverdfisk", eks: "sverdfisk", demo: 1, ingress: "En X-wing med tre rader og tre kolonner.",
+        tekst: ["Når et tall i tre rader bare kan stå i de samme tre kolonnene, er tallet brukt opp i de kolonnene. Det samme gjelder om du bytter rader og kolonner."], tips: ["Skriv inn alle plassene til ett tall, og se bare på det.", "Hver av de tre linjene kan ha to eller tre plasser.", "Finner du ingen i radene, prøver du i kolonnene."] },
+      { id: "enkel-fargelegging", navn: "Enkel fargelegging", eks: "farge", demo: 1, ingress: "Følg ett tall gjennom brettet med annenhver farge.",
+        tekst: ["Har tallet bare to plasser i en rad, kolonne eller boks, må nøyaktig én av dem være riktig. Slike par kan henge sammen i en kjede."], tips: ["Bruk to farger, eller skriv A og B i margen.", "Ser en rute begge fargene, kan tallet strykes der.", "Ser to ruter med samme farge hverandre, er hele den fargen feil."] },
+    ] },
+  diagonal: { navn: "Diagonal", tittel: "Lær diagonal-sudoku", kort: "De to lange diagonalene skal også ha tallene 1 til 9.", farge: 0, n: 9, ov: "#oppgave-diagonal-1",
+    regel: ["De vanlige reglene gjelder. I tillegg skal hver av de to lange diagonalene ha tallene 1 til 9 én gang.", "Det gir to nye steder å lete, og rutene på diagonalen ser flere ruter enn ellers."],
+    leksjoner: [
+      { id: "diagonal-hvor-kan-tallet-staa", navn: "Let på diagonalen", eks: "dhs", demo: 1, ingress: "Diagonalen er en enhet på linje med rader, kolonner og bokser.",
+        tekst: ["Velg et tall som mangler på diagonalen, og finn den eneste ruta det kan stå i. Den ene går ned mot høyre, den andre opp mot høyre."], tips: ["Sjekk begge diagonalene hver gang du har satt inn et tall.", "Midtruta ligger på begge."] },
+      { id: "diagonal-hvilket-tall-mangler", navn: "Husk diagonalen når du stryker", eks: "dns", demo: 1, ingress: "Tallene på diagonalen utelukker også kandidater.",
+        tekst: ["Ligger ruta på en diagonal, tar du med den når du teller hvilke tall som er brukt."], tips: ["Begynn med rutene på diagonalene. De ser flest andre ruter."] },
+      { id: "diagonal-laaste-kandidater", navn: "Låst på diagonalen", eks: "dlaast", demo: 1, ingress: "Kan et tall i en boks bare stå på diagonalen, er det brukt opp i resten av diagonalen.",
+        tekst: ["Det er låste kandidater, slik du kjenner dem fra rader og kolonner. Det virker også den andre veien, fra diagonalen til boksen."], tips: ["Se på de tre boksene hver diagonal går gjennom.", "Skriv kandidater for ett tall om gangen."] },
+    ] },
+  killer: { navn: "Killer", tittel: "Lær killer-sudoku", kort: "Rutene er delt i bur med en sum. Oftest står det ingen tall fra start.", farge: 3, n: 9, ov: "#oppgave-killer-1",
+    regel: ["De vanlige reglene gjelder. I tillegg er rutene delt i bur med stiplet strek. Tallet i hjørnet er summen av rutene i buret.", "Samme tall kan ikke stå to ganger i et bur."],
+    leksjoner: [
+      { id: "killer-siste-rute-i-buret", navn: "Siste rute i buret", eks: "krest", demo: 1, ingress: "Mangler det ett tall i buret, finner du det med minus.",
+        tekst: ["Trekk tallene som står i buret, fra summen. Det som er igjen, er tallet i den siste ruta."], tips: ["Se på buret hver gang du har satt inn et tall i det.", "Et bur med én rute gir tallet gratis."] },
+      { id: "killer-mulige-summer", navn: "Mulige summer", eks: "ksum", demo: 1, ingress: "Noen summer kan bare lages på én måte.",
+        tekst: ["To ruter som skal bli 3, må være 1 og 2. To ruter som skal bli 17, må være 8 og 9. Slike bur er det beste stedet å begynne."], tips: ["To ruter: 3, 4, 16 og 17 har bare én mulighet.", "Tre ruter: 6, 7, 23 og 24 har bare én mulighet.", "Fire ruter: 10, 11, 29 og 30 har bare én mulighet."] },
+      { id: "killer-45-regelen", navn: "45-regelen", eks: "k45", demo: 1, ingress: "Hver rad, kolonne og boks blir 45 til sammen.",
+        tekst: ["Legg sammen burene som ligger i en rad, kolonne eller boks. Er én rute til overs, eller stikker én rute utenfor, kan du regne den ut."], tips: ["Let etter en boks, rad eller kolonne der burene nesten passer.", "To rader blir 90 til sammen, og tre rader blir 135."] },
+    ] },
+};

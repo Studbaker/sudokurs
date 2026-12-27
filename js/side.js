@@ -6,16 +6,27 @@ let lager = {};
 try { lager = JSON.parse(localStorage.getItem(NOKKEL) || "{}") || {}; } catch (e) {}
 for (const k of ["leksjoner", "lost", "spill", "kurv", "bok"]) if (!lager[k] || typeof lager[k] !== "object") lager[k] = {};
 const lagre = () => { try { localStorage.setItem(NOKKEL, JSON.stringify(lager)); } catch (e) {} };
-let LN = 9;      // størrelsen på rutenettet i leksjonen som vises: 9, eller 6 i kurset for Junior
+/* Et brett til skjermen. x: { n, diagonal, bur, sett }. sett er navnet på en bildeserie i BILDER, der bilde 1 står for tallet 1. */
+const lagBrett = ({ n = 9, diagonal, bur, sett }) => { const S = sett && BILDER[sett]; const B = M.lag(diagonal || bur || S ? { n, diagonal, bur, ord: S && S.map(b => b.navn) } : n); return S ? { ...B, bilder: S.map(b => b.svg) } : B; };
+const T = (B, d) => B.ord ? B.ord[d - 1] : d, tegnet = (B, d) => B.bilder ? `<span class="bilde">${B.bilder[d - 1]}</span>` : d;
+const taster = B => [...Array(B.n)].map((_, i) => `<button type="button" data-d="${i + 1}" aria-pressed="false"${B.ord ? ` aria-label="${B.ord[i]}"` : ""}>${tegnet(B, i + 1)}</button>`).join("");
+const klasse = n => ({ 6: "seks", 4: "fire" })[n] || "";
+let LN = M.lag(9);      // brettet i leksjonen som vises: 9 x 9, 6 x 6 for Junior, 4 x 4 for de minste, eller en variant
 const og = M.og, rute = i => M.rute(LN, i), stor = s => s[0].toUpperCase() + s.slice(1);
 const enhet = (n, e) => M.lag(n).enheter.find(x => x.type === e.type && x.nr === e.nr).ruter;
-const best = { boks: "boksen", rad: "raden", kolonne: "kolonnen" };
+const best = { boks: "boksen", rad: "raden", kolonne: "kolonnen", diagonal: "diagonalen" };
 
 /* ---------- Rutenettet ---------- */
 /* v: {g: tall, gitt: tall fra start, kand: masker, strek: masker som vises overstrøket, merk: {rute: "klasser"}} */
-function Rutenett(n, trykk) {
-  const B = { ...M.lag(n), plass: n === 6 ? [3, 4, 5, 0, 1, 2] : [6, 7, 8, 3, 4, 5, 0, 1, 2] }, el = document.createElement("div");   // plass: 1 nede til venstre, som på talltastaturet
-  el.className = "brett" + (n === 6 ? " seks" : ""); el.style.setProperty("--n", n); el.setAttribute("role", "group"); el.setAttribute("aria-label", "Sudoku");
+function Rutenett(brett, trykk) {
+  const B0 = M.lag(brett), n = B0.n, B = { ...B0, plass: { 4: [2, 3, 0, 1], 6: [3, 4, 5, 0, 1, 2], 9: [6, 7, 8, 3, 4, 5, 0, 1, 2] }[n] }, el = document.createElement("div");   // plass: 1 nede til venstre, som på talltastaturet
+  el.className = "brett " + klasse(n) + (B.bur ? " killer" : ""); el.style.setProperty("--n", n); el.setAttribute("role", "group"); el.setAttribute("aria-label", B.bur ? "Killer-sudoku" : B.diagonal ? "Diagonal-sudoku" : "Sudoku");
+  const fast = Array(B.N).fill("");        // det som ligger fast i ruta: diagonalstrek, og burkant med sum
+  if (B.diagonal) B.enheter.filter(e => e.type === "diagonal").forEach(e => e.ruter.forEach(i => fast[i] += `<span class="dia d${e.nr}"></span>`));
+  for (const b of B.bur || []) { const har = new Set(b.ruter), f = Math.min(...b.ruter);
+    for (const i of b.ruter) { const k = [i < n || !har.has(i - n), i % n === n - 1 || !har.has(i + 1), !har.has(i + n), i % n === 0 || !har.has(i - 1)];
+      fast[i] += `<span class="bur ${k.map((x, j) => x ? "ohnv"[j] : "").join(" ")}"></span>${i === f ? `<b class="sum">${b.sum}</b>` : ""}`; } }
+  const sist = [];
   const kn = [...Array(B.N).keys()].map(i => {
     const b = document.createElement("button"), r = B.rad(i), k = B.kol(i);
     b.type = "button"; b.tabIndex = i ? -1 : 0;
@@ -33,12 +44,12 @@ function Rutenett(n, trykk) {
   function tegn({ g, gitt, kand, strek = {}, merk = {} }) {
     const alle = kand && !gitt ? kand.reduce((a, m) => a | m, 0) : 0, ettTall = M.POP(alle) === 1;   // bare ett tall vises: gjør det større
     kn.forEach((b, i) => {
-      const v = g[i], m = kand ? kand[i] : 0, s = strek[i] || 0;
+      const v = g[i], m = kand ? kand[i] : 0, s = strek[i] || 0, bu = B.burI?.[i];
       b.className = b.dataset.k + (gitt && v && !gitt[i] ? " egen" : "") + " " + (merk[i] || "");
-      const inn = v ? "" + v : m && ettTall ? `<u${s ? ' class="vekk"' : ""}>${M.tall(m)[0]}</u>` : m ? `<span class="kand">${B.plass.map(d => `<i${s >> d & 1 ? ' class="vekk"' : ""}>${m >> d & 1 ? d + 1 : ""}</i>`).join("")}</span>` : "";
-      if (b.innerHTML !== inn) b.innerHTML = inn;
+      const inn = fast[i] + (v ? "" + tegnet(B, v) : m && ettTall ? `<u${s ? ' class="vekk"' : ""}>${M.tall(m)[0]}</u>` : m ? `<span class="kand">${B.plass.map(d => `<i${s >> d & 1 ? ' class="vekk"' : ""}>${m >> d & 1 ? d + 1 : ""}</i>`).join("")}</span>` : "");
+      if (sist[i] !== inn) b.innerHTML = sist[i] = inn;
       const kl = merk[i] || "";
-      b.setAttribute("aria-label", `Rad ${B.rad(i) + 1}, kolonne ${B.kol(i) + 1}: ${v || (m ? "kandidater " + og(M.tall(m)) : "tom")}${/valgt/.test(kl) ? ", valgt" : ""}${/mal/.test(kl) ? ", markert" : ""}`);
+      b.setAttribute("aria-label", `Rad ${B.rad(i) + 1}, kolonne ${B.kol(i) + 1}: ${v ? T(B, v) : m ? "kandidater " + og(M.tall(m)) : "tom"}${bu ? `, bur med sum ${bu.sum}` : ""}${/valgt/.test(kl) ? ", valgt" : ""}${/mal/.test(kl) ? ", markert" : ""}`);
     });
   }
   return { el, tegn, fokus };
@@ -47,9 +58,10 @@ const legg = (o, ruter, k) => { for (const i of ruter) o[i] = (o[i] ? o[i] + " "
 
 /* ---------- Eksempler: gjør om et kontrollert eksempel til forklaringssteg og oppgaver ---------- */
 function data(x) {
+  LN = lagBrett({ ...x, n: Math.sqrt(x.g.length) });
   const g = [...x.g].map(Number), st = g.map((_, i) => x.k[i] || 0), s = x.s;
   const c = M.kandidater(LN, g, st), kun = ruter => { const t = new Set(ruter); return c.map((m, i) => t.has(i) ? m : 0); };
-  const kunTall = d => c.map(m => m & M.bit(d)), B = M.lag(LN);
+  const kunTall = d => c.map(m => m & M.bit(d)), B = LN;
   const E = s.enhet && enhet(LN, s.enhet), str = Object.fromEntries(s.stryk || []);
   return { g, c, s, kun, kunTall, B, E, str, mister: (s.stryk || []).map(a => a[0]) };
 }
@@ -61,8 +73,33 @@ function sperrer(D) {
 }
 const etter = (D, i, v) => { const g = D.g.slice(); g[i] = v; return g; };
 
+const vis = (B, l) => og(l.map(d => T(B, d)));
+/* De minste, 4 x 4: korte setninger som en voksen kan lese høyt, med bildenavn eller tall */
+function forklarBarn(D) {
+  const { g, s, E, B } = D, [i, v] = s.sett, t = T(B, v), e = s.enhet && M.navn(s.enhet), ferdig = { t: "Ferdig", g: etter(D, i, v), tekst: `${stor("" + t)} skal stå der.`, merk: legg({}, [i], "svar") };
+  if (s.t === "siste") return [
+    { t: `Se på ${best[s.enhet.type]}`, g, tekst: `${{ rad: "En rad går bortover", kolonne: "En kolonne går nedover", boks: "En boks er fire ruter med tykk strek rundt" }[s.enhet.type]}. I ${e} er én rute tom.`, merk: legg(legg({}, E, "enh"), [i], "mal") },
+    { t: B.ord ? "Hvilket bilde mangler?" : "Hvilket tall mangler?", g, tekst: `Vi ser ${vis(B, E.map(j => g[j]).filter(Boolean).sort())}. Da mangler ${t}.`, merk: legg(legg({}, E, "enh"), [i], "mal") }, ferdig];
+  if (s.t === "skjultSingel") { const { sp, ledige } = sperrer(D); return [
+    { t: `Hvor skal ${t} stå?`, g, tekst: `Vi leter etter plassen til ${t} i ${e}.`, merk: legg({}, E, "enh") },
+    { t: `Finn ${t} andre steder`, g, tekst: `Det er ${t} i de mørke rutene. Samme ${B.ord ? "bilde" : "tall"} kan ikke stå to ganger i en rad eller kolonne.`, merk: legg(legg({}, E, "enh"), sp, "sperr") },
+    { t: "Kryss ut", g, tekst: "Rutene med kryss er sperret. Bare én rute er igjen.", merk: legg(legg(legg(legg({}, E, "enh"), sp, "sperr"), ledige, "kryss"), [i], "mal") }, ferdig]; }
+  const del = type => enhet(B, { type, nr: B[{ kolonne: "kol" }[type] || type](i) + 1 }), u = [], sett = new Set();
+  for (const type of ["rad", "kolonne", "boks"]) { const r = del(type), h = [...new Set(r.map(j => g[j]).filter(Boolean))].sort(); if (!h.length) continue; h.forEach(d => sett.add(d));
+    u.push({ t: stor(best[type]), g, tekst: `${stor(best[type])} har ${vis(B, h)}. ${sett.size === 3 ? `Nå er ${vis(B, [...sett].sort())} brukt.` : ""}`, merk: legg(legg({}, r, "enh"), [i], "mal") }); if (sett.size === 3) break; }
+  return [...u, ferdig];
+}
+function oppgaveBarn(D) {
+  const { g, s, E, B } = D, [i, v] = s.sett, t = T(B, v), e = s.enhet && M.navn(s.enhet), hva = B.ord ? "bilde" : "tall";
+  if (s.t === "siste") return [{ type: "siffer", fasit: [v], rute: i, g, merk: legg(legg({}, E, "enh"), [i], "mal"), sp: `Hvilket ${hva} mangler i ${e}?`, vink: `Vi ser ${vis(B, E.map(j => g[j]).filter(Boolean).sort())}. Hva er det vi ikke ser?`, bra: `Riktig. ${stor("" + t)} manglet.` }];
+  if (s.t === "skjultSingel") { const { sp } = sperrer(D); return [{ type: "ruter", fasit: [i], sett: v, g, merk: legg({}, E, "enh"), sp: `Hvor skal ${t} stå i ${e}? Trykk på ruta.`, vink: `De mørke rutene har ${t} fra før.`, vinkMerk: legg({}, sp, "sperr"), bra: `Riktig. Der skal ${t} stå.`,
+    hvorfor: j => !E.includes(j) ? "Den ruta er utenfor det gule feltet." : g[j] ? "Den ruta er opptatt. Trykk på en tom rute." : `Den ruta har ${t} i samme rad eller kolonne fra før.` }]; }
+  return [{ type: "siffer", fasit: [v], rute: i, g, merk: legg(legg({}, [...B.ser[i]], "enh"), [i], "mal"), sp: "Hva skal stå i ruta med rød ramme?", vink: `Se på alle de gule rutene. Hvilket ${hva} mangler?`, bra: `Riktig. ${stor("" + t)} skal stå der.` }];
+}
+
 function forklaring(x) {
-  const D = data(x), { g, s, E, c, kun, kunTall, str, mister, B } = D, f = s.t === "feil" || s.t === "kand" ? null : M.forklar(LN, s).tekst;
+  const D = data(x), { g, s, E, c, kun, kunTall, str, mister, B } = D, f = ["feil", "kand", "burtall"].includes(s.t) ? null : M.forklar(LN, s).tekst;
+  if (B.n === 4) return forklarBarn(D);
   switch (s.t) {
     case "feil": { const [a, b] = s.ruter; return [
       { t: "En rad", g, tekst: "Her er rad 2 markert. Hvert tall fra 1 til 9 skal stå én gang i raden.", merk: legg({}, enhet(LN, { type: "rad", nr: 2 }), "enh") },
@@ -75,7 +112,7 @@ function forklaring(x) {
       { t: "Fyll inn", g: etter(D, ...s.sett), tekst: f, merk: legg(legg({}, E.filter(i => i !== s.sett[0]), "enh"), s.ruter, "svar") }]; }
     case "skjultSingel": { const { ledige, sp } = sperrer(D); const e = M.navn(s.enhet); return [
       { t: "Velg et tall", g, tekst: `Vi ser etter ${s.d} i ${e}. Tallet står ikke der ennå.`, merk: legg({}, E, "enh") },
-      { t: `Finn de andre ${s.d}-tallene`, g, tekst: `Hver ${s.d} utenfor ${best[s.enhet.type]} sperrer sin rad, kolonne og boks. Her er de som betyr noe.`, merk: legg(legg({}, E, "enh"), sp, "sperr") },
+      { t: `Finn de andre ${s.d}-tallene`, g, tekst: `Hver ${s.d} utenfor ${best[s.enhet.type]} sperrer sin rad, kolonne og boks${B.diagonal ? ", og diagonalen hvis den står på en" : ""}. Her er de som betyr noe.`, merk: legg(legg({}, E, "enh"), sp, "sperr") },
       { t: "Kryss ut", g, tekst: `Rutene med kryss ser en ${s.d}. Der kan det ikke stå en til. Bare én ledig rute er igjen.`, merk: legg(legg(legg(legg({}, E, "enh"), sp, "sperr"), ledige, "kryss"), s.ruter, "mal") },
       { t: "Fyll inn", g: etter(D, ...s.sett), tekst: `${s.d} må stå i ${rute(s.sett[0])}.`, merk: legg(legg(legg({}, E.filter(i => i !== s.sett[0]), "enh"), sp, "sperr"), s.ruter, "svar") }]; }
     case "kand": case "nakenSingel": { const i = s.ruter[0], ser = [...B.ser[i]].filter(j => g[j]);
@@ -87,6 +124,7 @@ function forklaring(x) {
         { t: "Raden", g, tekst: `Vi ser på ruta i ${rute(i)}. Raden har ${og(r.h)} fra før. De er utelukket.`, merk: mal(legg({}, r.r, "enh")) },
         { t: "Kolonnen", g, tekst: ute("Kolonnen", nyK), merk: mal(legg({}, k.r, "enh")) },
         { t: "Boksen", g, tekst: ute("Boksen", nyB), merk: mal(legg({}, b.r, "enh")) }];
+      if (B.diagonal) { const har = new Set([...r.h, ...k.h, ...b.h]); for (const e of B.enheter.filter(e => e.type === "diagonal" && e.ruter.includes(i))) { const ny = [...new Set(e.ruter.map(j => g[j]).filter(d => d && !har.has(d)))].sort(); ny.forEach(d => har.add(d)); u.push({ t: "Diagonalen", g, tekst: `Ruta ligger på ${M.navn(e)}. ${ute("Diagonalen", ny)}`, merk: mal(legg({}, e.ruter, "enh")) }); } }
       u.push(s.t === "kand" ? { t: "Kandidatene", g, kand: kun([i]), tekst: `Da er ${og(igjen)} igjen. Det er kandidatene i ruta, og vi skriver dem med små tall.`, merk: mal({}) }
         : { t: "Fyll inn", g: etter(D, i, s.sett[1]), tekst: `Bare ${s.sett[1]} er igjen. Da må ${s.sett[1]} stå her.`, merk: legg(legg({}, ser, "enh"), [i], "svar") });
       return u; }
@@ -109,13 +147,40 @@ function forklaring(x) {
       { t: "Mulighet 1", g: a.reduce((q, i, n) => (n === 0 || n === 3 ? q[i] = s.d : 0, q), g.slice()), tekst: `Står ${s.d} til venstre i den øverste raden, må den stå til høyre i den nederste. Begge kolonnene har fått sin ${s.d}.`, merk: legg(legg({}, T, "enh"), [a[0], a[3]], "svar") },
       { t: "Mulighet 2", g: a.reduce((q, i, n) => (n === 1 || n === 2 ? q[i] = s.d : 0, q), g.slice()), tekst: `Står den til høyre øverst, må den stå til venstre nederst. Også da har begge kolonnene fått sin ${s.d}.`, merk: legg(legg({}, T, "enh"), [a[1], a[2]], "svar") },
       { t: "Stryk", g, kand: kunTall(s.d), strek: str, tekst: `Uansett er ${s.d} brukt opp i ${t}. Den kan strykes fra alle de andre rutene der.`, merk: legg(legg(legg({}, T, "enh"), a, "pat"), mister, "mal") }]; }
-    case "xywing": { const [q, r] = s.vinger, [a, b] = M.tall(c[s.midt]), vq = c[q] & M.bit(a) ? q : r, vr = vq === q ? r : q, z = s.z, vis = kun([...s.ruter, ...mister]), tre = kun(s.ruter);
+    case "xywing": { const [q, r] = s.vinger, [a, b] = M.tall(c[s.midt]), vq = c[q] & M.bit(a) ? q : r, vr = vq === q ? r : q, z = s.z, vis3 = kun([...s.ruter, ...mister]), tre = kun(s.ruter);
       return [
       { t: "Finn midtruta", g, kand: tre, tekst: `Midtruta er i ${rute(s.midt)} og har kandidatene ${a} og ${b}.`, merk: legg({}, [s.midt], "pat") },
       { t: "Finn vingene", g, kand: tre, tekst: `Den ser to ruter som også har to kandidater: én med ${og(M.tall(c[vq]))} og én med ${og(M.tall(c[vr]))}. Begge vingene har ${z}.`, merk: legg(legg({}, [s.midt], "pat"), s.vinger, "enh mal") },
       { t: `Hvis midtruta er ${a}`, g: etter({ g: etter(D, s.midt, a) }, vq, z), kand: kun([vr]), tekst: `Da kan ikke vingen i ${rute(vq)} være ${a}. Den må bli ${z}.`, merk: legg(legg({}, [s.midt], "pat"), [vq], "svar") },
       { t: `Hvis midtruta er ${b}`, g: etter({ g: etter(D, s.midt, b) }, vr, z), kand: kun([vq]), tekst: `Da må vingen i ${rute(vr)} bli ${z}. En av vingene blir altså alltid ${z}.`, merk: legg(legg({}, [s.midt], "pat"), [vr], "svar") },
-      { t: "Stryk", g, kand: vis, strek: str, tekst: `Rutene med rød ramme ser begge vingene. Ingen av dem kan være ${z}.`, merk: legg(legg(legg({}, [s.midt], "pat"), s.vinger, "enh"), mister, "mal") }]; }
+      { t: "Stryk", g, kand: vis3, strek: str, tekst: `Rutene med rød ramme ser begge vingene. Ingen av dem kan være ${z}.`, merk: legg(legg(legg({}, [s.midt], "pat"), s.vinger, "enh"), mister, "mal") }]; }
+    case "xyzwing": { const z = s.z, tre = kun(s.ruter), P = legg(legg({}, [s.midt], "pat"), s.vinger, "enh mal"); return [
+      { t: "Finn midtruta", g, kand: tre, tekst: `Midtruta er i ${rute(s.midt)} og har tre kandidater: ${og(M.tall(c[s.midt]))}.`, merk: legg({}, [s.midt], "pat") },
+      { t: "Finn vingene", g, kand: tre, tekst: `Den ser to ruter som har to av de tre kandidatene. Den ene har ${og(M.tall(c[s.vinger[0]]))}, den andre har ${og(M.tall(c[s.vinger[1]]))}. ${z} finnes i alle tre rutene.`, merk: P },
+      { t: `Prøv uten ${z}`, g, kand: tre, tekst: `Tenk deg at ingen av vingene er ${z}. Da bruker de opp de to andre tallene, og midtruta må bli ${z}. En av de tre rutene er altså alltid ${z}.`, merk: P },
+      { t: "Stryk", g, kand: kun([...s.ruter, ...mister]), strek: str, tekst: `${mister.length === 1 ? "Ruta" : "Rutene"} med rød ramme ser alle tre. Der kan ${z} strykes. I XY-wing holder det å se vingene, men her må ruta også se midtruta.`, merk: legg(legg(legg({}, [s.midt], "pat"), s.vinger, "enh"), mister, "mal") }]; }
+    case "sverdfisk": { const L = s.linjer.flatMap(e => enhet(LN, e)), Tv = s.tvers.flatMap(e => enhet(LN, e)), l = og(s.linjer.map(M.navn)), t = og(s.tvers.map(M.navn)); return [
+      { t: "Velg ett tall", g, kand: kunTall(s.d), tekst: `Vi ser bare på ${s.d}. De små tallene viser hvor ${s.d} fortsatt kan stå.`, merk: {} },
+      { t: "Finn tre linjer", g, kand: kunTall(s.d), tekst: `I ${l} har ${s.d} bare to eller tre plasser hver. Alle ligger i ${t}.`, merk: legg(legg({}, L, "enh"), s.ruter, "pat") },
+      { t: "Tre og tre", g, kand: kunTall(s.d), tekst: `De tre linjene trenger hver sin ${s.d}, og ingen kan stå i samme ${s.tvers[0].type}. Da bruker de opp ${s.d} i alle tre på tvers. Det er en X-wing med tre linjer i stedet for to.`, merk: legg(legg({}, Tv, "enh"), s.ruter, "pat") },
+      { t: "Stryk", g, kand: kunTall(s.d), strek: str, tekst: `${s.d} kan strykes fra alle andre ruter i ${t}.`, merk: legg(legg(legg({}, Tv, "enh"), s.ruter, "pat"), mister, "mal") }]; }
+    case "farge": { const to = legg(legg({}, s.fargeA, "pat"), s.fargeB, "blaa"), a = s.fargeA[0]; return [
+      { t: "Velg ett tall", g, kand: kunTall(s.d), tekst: `Vi ser bare på ${s.d}. Let etter rader, kolonner og bokser der ${s.d} har nøyaktig to plasser.`, merk: {} },
+      { t: "Fargelegg den første", g, kand: kunTall(s.d), tekst: `Begynn i ${rute(a)} og gi ruta en gul farge. Der ${s.d} bare har to plasser, må den andre ruta få motsatt farge.`, merk: legg({}, [a], "pat") },
+      { t: "Følg kjeden", g, kand: kunTall(s.d), tekst: `Fortsett slik, annenhver gul og blå. Enten er alle de gule ${s.d}, eller alle de blå.`, merk: to },
+      { t: "Stryk", g, kand: kunTall(s.d), strek: str, tekst: `${mister.length === 1 ? "Ruta" : "Rutene"} med rød ramme ser både en gul og en blå rute. En av dem er ${s.d}, så ${s.d} kan strykes her.`, merk: legg({ ...to }, mister, "mal") }]; }
+    case "burrest": { const andre = s.bur.ruter.filter(i => g[i]), v = s.sett[1]; return [
+      { t: "Se på buret", g, tekst: `Den stiplede streken viser et bur. Tallet i hjørnet sier at rutene i buret skal bli ${s.bur.sum} til sammen.`, merk: legg({}, s.bur.ruter, "enh") },
+      { t: "Trekk fra", g, tekst: `${og(andre.map(i => g[i]))} står der fra før. ${s.bur.sum} − ${andre.map(i => g[i]).join(" − ")} = ${v}.`, merk: legg(legg({}, s.bur.ruter, "enh"), s.ruter, "mal") },
+      { t: "Fyll inn", g: etter(D, ...s.sett), tekst: `${v} må stå i den siste ruta.`, merk: legg(legg({}, andre, "enh"), s.ruter, "svar") }]; }
+    case "burtall": { const k = s.ruter.length; return [
+      { t: "Se på summen", g, tekst: `Buret har ${["", "", "to", "tre", "fire"][k]} ruter og skal bli ${s.bur.sum}. Tallene må være ulike.`, merk: legg({}, s.ruter, "enh") },
+      { t: "Prøv deg fram", g, tekst: s.bur.sum < k * 5 ? `Summen er lav, så tallene må være små. Eneste mulighet er ${s.tall.join(" + ")} = ${s.bur.sum}.` : `Summen er høy, så tallene må være store. Eneste mulighet er ${s.tall.join(" + ")} = ${s.bur.sum}.`, merk: legg({}, s.ruter, "pat") },
+      { t: "Skriv kandidater", g, kand: g.map((_, i) => s.ruter.includes(i) ? s.tall.reduce((a, d) => a | M.bit(d), 0) : 0), tekst: `Vi vet ikke rekkefølgen ennå. Men ${og(s.tall)} er brukt opp, og de kan ikke stå i andre ruter som ser hele buret.`, merk: legg({}, s.ruter, "pat") }]; }
+    case "regel45": { const o = s.omraade, R = enhet(LN, { type: o.type, nr: o.fra }), N = M.omrnavn(o), inne = s.hvor === "inne", bu = B.bur.filter(b => inne ? b.ruter.every(i => R.includes(i)) : b.ruter.some(i => R.includes(i))), rr = bu.flatMap(b => b.ruter); return [
+      { t: "Alt blir 45", g, tekst: `1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 = 45. Derfor blir hver rad, kolonne og boks 45 til sammen. Her er ${N}.`, merk: legg({}, R, "enh") },
+      { t: "Legg sammen burene", g, tekst: inne ? `De gule burene ligger helt inne i ${N}. ${bu.map(b => b.sum).join(" + ")} = ${s.bursummer}. Én rute er til overs.` : `De gule burene dekker hele ${N}, og én rute stikker utenfor. ${bu.map(b => b.sum).join(" + ")} = ${s.bursummer}.`, merk: legg(legg(legg({}, R.filter(i => !rr.includes(i)), "enh"), rr.filter(i => !s.ruter.includes(i)), "pat"), s.ruter, "mal") },
+      { t: "Trekk fra", g: etter(D, ...s.sett), tekst: `${inne ? `45 − ${s.bursummer}` : `${s.bursummer} − 45`} = ${s.sett[1]}. Tallet må stå i ruta ${inne ? "som er til overs" : "utenfor"}.`, merk: legg(legg({}, rr.filter(i => !s.ruter.includes(i)), "pat"), s.ruter, "svar") }]; }
   }
 }
 
@@ -124,9 +189,10 @@ function oppgave(x) {
   const D = data(x), { g, s, E, c, kun, kunTall, str, mister, B } = D, e = s.enhet && M.navn(s.enhet);
   const ferdig = { g, merk: {} };
   const tomFeil = i => g[i] ? "Der står det et tall fra før. Trykk på en ledig rute." : null;
+  if (B.n === 4) return oppgaveBarn(D);
   switch (s.t) {
     case "feil": return [{ type: "ruter", fasit: s.ruter, g, merk: {}, sp: `Ett tall står to ganger i samme ${s.enhet.type}. Trykk på de to rutene.`, vink: `Se nøye på ${e}.`, bra: `Riktig. ${s.d} står to ganger i ${e}, og det er ikke lov.` }];
-    case "siste": return [{ type: "siffer", fasit: [s.sett[1]], rute: s.sett[0], g, merk: legg(legg({}, E, "enh"), s.ruter, "mal"), sp: `Hvilket tall mangler i ${e}?`, vink: `Tell fra 1 til ${LN} og se hvilket tall som ikke står i ${best[s.enhet.type]}.`, bra: M.forklar(LN, s).tekst }];
+    case "siste": return [{ type: "siffer", fasit: [s.sett[1]], rute: s.sett[0], g, merk: legg(legg({}, E, "enh"), s.ruter, "mal"), sp: `Hvilket tall mangler i ${e}?`, vink: `Tell fra 1 til ${LN.n} og se hvilket tall som ikke står i ${best[s.enhet.type]}.`, bra: M.forklar(LN, s).tekst }];
     case "skjultSingel": { const { ledige, sp } = sperrer(D); return [{ type: "ruter", fasit: s.ruter, sett: s.d, g, merk: legg({}, E, "enh"), sp: `Hvor må ${s.d} stå i ${e}? Trykk på ruta.`,
       vink: `De svarte rutene viser ${s.d}-tallene som sperrer.`, vinkMerk: legg({}, sp, "sperr"), bra: `Riktig. ${stor(rute(s.sett[0]))} er den eneste ruta i ${e} som kan ta ${s.d}.`,
       hvorfor: i => { if (!E.includes(i)) return `Den ruta ligger utenfor ${e}.`; if (g[i]) return tomFeil(i); const k = [...B.ser[i]].find(j => g[j] === s.d); return `Den ruta ser ${s.d}-tallet i ${rute(k)}, så der kan det ikke stå en til.`; } }]; }
@@ -147,22 +213,36 @@ function oppgave(x) {
     case "xywing": { const toer = c.flatMap((m, i) => M.POP(m) === 2 ? [i] : []); return [
       { type: "ruter", fasit: s.vinger, g, kand: kun(toer), merk: legg({}, [s.midt], "pat"), sp: "Bare ruter med to kandidater er vist. Midtruta er gul. Trykk på de to vingene.", vink: `Begge vingene har ${s.z} som kandidat, og begge ser midtruta.`, bra: `Riktig. En av dem må bli ${s.z}.` },
       { type: "ruter", fasit: mister, stryk: str, g, kand: kunTall(s.z).map((m, i) => s.ruter.includes(i) ? c[i] : m), merk: legg(legg({}, [s.midt], "pat"), s.vinger, "enh"), sp: `Hvor kan ${s.z} strykes? Trykk på alle ledige ruter som ser begge vingene og har ${s.z}.`, vink: `Det er ${mister.length} ${mister.length === 1 ? "rute" : "ruter"}.`, bra: M.forklar(LN, s).tekst }]; }
+    case "xyzwing": { const små = c.flatMap((m, i) => M.POP(m) === 2 ? [i] : []); return [
+      { type: "ruter", fasit: s.vinger, g, kand: kun([...små, s.midt]), merk: legg({}, [s.midt], "pat"), sp: `Midtruta er gul og har ${og(M.tall(c[s.midt]))}. Trykk på de to vingene.`, vink: `Begge ser midtruta, har to av de tre kandidatene, og begge har ${s.z}.`, bra: `Riktig. En av de tre rutene må bli ${s.z}.` },
+      { type: "ruter", fasit: mister, stryk: str, g, kand: kunTall(s.z).map((m, i) => s.ruter.includes(i) ? c[i] : m), merk: legg(legg({}, [s.midt], "pat"), s.vinger, "enh"), sp: `Hvor kan ${s.z} strykes? Trykk på alle ledige ruter som ser alle tre og har ${s.z}.`, vink: `Det er ${mister.length} ${mister.length === 1 ? "rute" : "ruter"}, i samme boks, rad eller kolonne som midtruta.`, bra: M.forklar(LN, s).tekst }]; }
+    case "sverdfisk": { const l = og(s.linjer.map(M.navn)), L = s.linjer.flatMap(e => enhet(LN, e)); return [
+      { type: "ruter", fasit: s.ruter, g, kand: kunTall(s.d), merk: legg({}, L, "enh"), sp: `${s.d} danner en sverdfisk i ${l}. Trykk på alle rutene i de tre linjene som kan ha ${s.d}.`, vink: `Det er ${s.ruter.length} ruter.`, bra: `Riktig. Alle ligger i ${og(s.tvers.map(M.navn))}.` },
+      { type: "ruter", fasit: mister, stryk: str, g, kand: kunTall(s.d), merk: legg({}, s.ruter, "pat"), sp: `Hvor kan ${s.d} strykes? Trykk på alle rutene.`, vink: `Se i ${og(s.tvers.map(M.navn))}. Det er ${mister.length} ${mister.length === 1 ? "rute" : "ruter"}.`, vinkMerk: legg({}, s.tvers.flatMap(t => enhet(LN, t)), "enh"), bra: M.forklar(LN, s).tekst }]; }
+    case "farge": return [
+      { type: "ruter", fasit: s.fargeB, blaa: true, g, kand: kunTall(s.d), merk: legg({}, s.fargeA, "pat"), sp: `De gule rutene er ferdig fargelagt for ${s.d}. Trykk på rutene som skal ha den andre fargen.`, vink: `Finn rader, kolonner og bokser der ${s.d} har nøyaktig to plasser, og den ene er gul. Det er ${s.fargeB.length} ${s.fargeB.length === 1 ? "rute" : "ruter"}.`, bra: `Riktig. Enten er alle de gule ${s.d}, eller alle de andre.` },
+      { type: "ruter", fasit: mister, stryk: str, g, kand: kunTall(s.d), merk: legg(legg({}, s.fargeA, "pat"), s.fargeB, "blaa"), sp: `Hvilke ruter utenfor kjeden ser begge fargene? Der kan ${s.d} strykes.`, vink: `Det er ${mister.length} ${mister.length === 1 ? "rute" : "ruter"}.`, bra: M.forklar(LN, s).tekst }];
+    case "burrest": return [{ type: "siffer", fasit: [s.sett[1]], rute: s.sett[0], g, merk: legg(legg({}, s.bur.ruter, "enh"), s.ruter, "mal"), sp: "Hvilket tall mangler i det gule buret?", vink: `Buret skal bli ${s.bur.sum}. Trekk fra tallene som står der.`, bra: M.forklar(LN, s).tekst }];
+    case "burtall": return [{ type: "tall", fasit: s.tall, g, merk: legg({}, s.ruter, "enh"), sp: `Det gule buret skal bli ${s.bur.sum}. Hvilke ${["", "", "to", "tre", "fire"][s.ruter.length]} tall står der?`, vink: s.bur.sum < s.ruter.length * 5 ? "Summen er lav. Begynn med de minste tallene." : "Summen er høy. Begynn med de største tallene.", bra: `Riktig. ${s.tall.join(" + ")} = ${s.bur.sum}, og det er eneste mulighet.` }];
+    case "regel45": { const o = s.omraade, R = enhet(LN, { type: o.type, nr: o.fra }), inne = s.hvor === "inne"; return [{ type: "siffer", fasit: [s.sett[1]], rute: s.sett[0], g, merk: legg(legg({}, R.filter(i => i !== s.sett[0]), "enh"), s.ruter, "mal"), sp: `Se på ${M.omrnavn(o)}. Hvilket tall må stå i ruta med rød ramme?`, vink: inne ? "Legg sammen burene som ligger helt inne i det gule feltet, og trekk summen fra 45." : "Legg sammen alle burene som har ruter i det gule feltet, og trekk fra 45.", bra: M.forklar(LN, s).tekst }]; }
   }
 }
+const paa = o => { for (const k of ["t", "tekst", "sp", "vink", "bra"]) if (o[k]) o[k] = M.paa(o[k]); return o; };
+const lagOppgave = x => oppgave(x).map(o => paa({ ...o, B: LN }));
 
 /* Viser én oppgave i el. ferdig() kalles når alle delene er løst. */
 function Prove(el, deler, ferdig) {
   let d = 0, valgt = new Set(), forsok = 0, lost = false, vinkPaa = false;
-  const n = LN; let D = deler[0];
+  LN = deler[0].B || LN; const n = LN.n; let D = deler[0];
   el.innerHTML = `<div class="duo"><div class="stabel" data-b></div><div class="stabel"><h3 data-sp aria-live="polite"></h3><div class="tast" data-t></div><div class="rekke"><button class="knapp hoved" type="button" data-sjekk>Sjekk</button><button class="knapp" type="button" data-vink>Gi meg et vink</button><button class="knapp" type="button" data-vis hidden>Vis svaret</button></div><p class="melding" data-m role="status"></p><div class="rekke" data-neste></div></div></div>`;
-  const b = Rutenett(n, i => { if (lost || D.type !== "ruter") return;
+  const b = Rutenett(LN, i => { if (lost || D.type !== "ruter") return;
     if (D.g[i]) { if (!deler[0].fasit.some(f => D.g[f])) return si("Der står det et tall fra før. Trykk på en ledig rute.", "nei"); }
     if (D.fasit.length === 1) { valgt = new Set([i]); tegn(); return sjekk(); }
     valgt.has(i) ? valgt.delete(i) : valgt.add(i); si(""); tegn(); });
   $("[data-b]", el).append(b.el);
   const si = (t, k = "") => { const m = $("[data-m]", el); m.textContent = t; m.className = "melding " + k; };
-  const tast = $("[data-t]", el); tast.classList.toggle("seks", n === 6);
-  tast.innerHTML = [...Array(LN)].map((_, i) => `<button type="button" data-d="${i + 1}" aria-pressed="false">${i + 1}</button>`).join("");
+  const tast = $("[data-t]", el); if (klasse(n)) tast.classList.add(klasse(n));
+  tast.innerHTML = taster(LN);
   tast.onclick = e => { const k = e.target.closest("[data-d]"); if (!k || lost) return; const v = +k.dataset.d;
     if (D.type === "siffer") { valgt = new Set([v]); sjekk(); } else { valgt.has(v) ? valgt.delete(v) : valgt.add(v); si(""); tegn(); } };
   function tegn() {
@@ -170,7 +250,7 @@ function Prove(el, deler, ferdig) {
     let g = D.g, kand = D.kand, strek;
     if (D.type === "ruter" && !lost) legg(merk, valgt, "valgt");
     if (lost) { if (D.sett) { g = g.slice(); g[D.fasit[0]] = D.sett; } if (D.type === "siffer") { g = g.slice(); g[D.rute] = D.fasit[0]; merk[D.rute] = "svar"; }
-      if (D.type === "ruter") D.fasit.forEach(i => merk[i] = D.stryk ? merk[i] + " mal" : D.g[i] ? "feil" : D.kand ? "pat" : "svar");
+      if (D.type === "ruter") D.fasit.forEach(i => merk[i] = D.stryk ? merk[i] + " mal" : D.g[i] ? "feil" : D.blaa ? "blaa" : D.kand ? "pat" : "svar");
       if (D.ka) { kand = D.ka; } strek = D.stryk; }
     b.tegn({ g, kand, strek, merk });
     $("[data-sp]", el).textContent = D.sp; tast.hidden = D.type === "ruter"; tast.style.display = D.type === "ruter" ? "none" : "";
@@ -182,7 +262,7 @@ function Prove(el, deler, ferdig) {
     const riktige = [...valgt].filter(v => D.fasit.includes(v)).length, alt = riktige === D.fasit.length && valgt.size === riktige;
     if (alt) return klar(D.bra);
     forsok++; let t;
-    if (D.type === "siffer") { const v = [...valgt][0], j = [...M.lag(LN).ser[D.rute]].find(j => D.g[j] === v); t = j != null ? `${v} står allerede i ${rute(j)}, som ruta ser.` : `Ikke ${v}. Prøv igjen.`; }
+    if (D.type === "siffer") { const v = [...valgt][0], j = [...M.lag(LN).ser[D.rute]].find(j => D.g[j] === v); t = j != null ? `${stor("" + T(LN, v))} står allerede i ${rute(j)}, som ruta ser.` : `Ikke ${T(LN, v)}. Prøv igjen.`; }
     else if (D.fasit.length === 1) t = D.hvorfor ? D.hvorfor([...valgt][0]) : "Ikke den ruta. Prøv igjen.";
     else { const gal = valgt.size - riktige, mg = D.fasit.length - riktige, ord = D.type === "tall" ? ["tall", "tall"] : ["rute", "ruter"], o = a => `${a} ${ord[a === 1 ? 0 : 1]}`;
       t = "Ikke helt. " + [riktige && `${o(riktige)} er riktig${riktige > 1 && D.type !== "tall" ? "e" : ""}`, gal && `${o(gal)} skal ikke være med`, mg && `${o(mg)} mangler`].filter(Boolean).join(", ") + "."; }
@@ -213,7 +293,7 @@ function hjem() {
   ut.innerHTML = `<section class="hero gul band"><div class="inn"><div class="stabel tekst"><h1 tabindex="-1">Lær sudoku, steg for steg</h1><p>Gratis kurs på norsk, fra din aller første rute til ekspert. Du lærer én teknikk om gangen, prøver den selv med en gang, og får vite hvorfor når noe er feil.</p><div class="rekke"><a class="knapp hoved" href="#${n ? "leksjon-" + n.id : "oppgaver"}">${ny ? "Start med reglene" : n ? "Fortsett: " + n.navn : "Løs flere oppgaver"}</a><a class="knapp" href="#oppgaver">Rett til oppgavene</a></div></div><div class="provboks" data-prov></div></div>${blyant}</section>
   <section class="band"><div class="inn"><h2>Fjorten leksjoner på fem nivåer</h2><p style="margin-top:12px">Begynn nederst på stigen, eller gå rett til det du lurer på.</p>${stige()}</div></section>
   <section class="band papir"><div class="inn stabel"><h2>Slik lærer du</h2><div class="tre"><div><h3>Se det</h3><p>Hver teknikk vises på et ekte rutenett, ett steg om gangen.</p></div><div><h3>Prøv det</h3><p>Tre små oppgaver per teknikk. Trykker du feil, får du vite hvilken rute som sperrer.</p></div><div><h3>Bruk det</h3><p>60 hele sudokuer, tolv på hvert nivå. Hintknappen gir først et vink og så forklaringen.</p></div></div></div></section>${bokband()}`;
-  LN = 9;
+  LN = M.lag(9);
   // Smaksprøven: et ekte steg i den første lette oppgaven
   const g = [...OPPGAVER.lett[0][0]].map(Number), c = M.kandidater(9, g), tom = s => enhet(9, s.enhet).filter(i => !g[i]).length;
   const s = M.alle(9, g, c, "skjultSingel").filter(s => s.enhet.type === "boks").sort((a, b) => tom(b) - tom(a))[0], o = oppgave({ g: g.join(""), k: {}, s })[0];
@@ -225,19 +305,22 @@ function hjem() {
 }
 
 function kurs() {
-  const f = Object.keys(lager.leksjoner).length;
-  ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Kurset</h1><p style="margin-top:14px">Teknikkene bygger på hverandre, så begynn der du kjenner deg igjen. ${f ? `Du har fullført ${f} av ${LEKSJONER.length}.` : "Fremgangen huskes i nettleseren din, uten innlogging."}</p>${stige()}</div></section>${bokband()}`;
+  const f = LEKSJONER.filter(l => lager.leksjoner[l.id]).length;
+  ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Kurset</h1><p style="margin-top:14px">Teknikkene bygger på hverandre, så begynn der du kjenner deg igjen. ${f ? `Du har fullført ${f} av ${LEKSJONER.length}.` : "Fremgangen huskes i nettleseren din, uten innlogging."}</p>${stige()}</div></section><section class="band papir"><div class="inn stabel"><h2>Andre typer sudoku</h2><ul class="nivliste">${Object.entries(SPOR).map(([id, k]) => `<li><a href="#kurs-${id}"><b>${k.navn}</b><span>${k.kort}</span></a></li>`).join("")}</ul></div></section>${bokband()}`;
 }
 
-/* Kurset for ett nivå: #kurs-lett, #kurs-middels, #kurs-vanskelig, #kurs-ekspert og #kurs-junior er trykt som QR-koder i boka. Adressene må aldri endres. */
+const ovelser = id => `<div class="valgliste">${EKSTRA[id].map((_, j) => { const k = id + "-" + (j + 1), lo = lager.lost[k], sp = lager.spill[k]; return `<a href="#oppgave-${k}" class="${lo ? "lost" : ""}" aria-label="Oppgave ${j + 1}${lo ? ", løst" : sp ? ", påbegynt" : ""}">${j + 1}${lo ? "<small>løst</small>" : sp ? "<small>i gang</small>" : ""}</a>`; }).join("")}</div>`;
+/* Kurset for ett nivå eller én type sudoku. Trykt som QR-koder i bøkene, så adressene må aldri endres:
+   #kurs-lett, #kurs-middels, #kurs-vanskelig, #kurs-ekspert, #kurs-junior, #kurs-forste, #kurs-mester, #kurs-diagonal og #kurs-killer. */
 function nivaakurs(id) {
-  const jr = id === "junior", vi = jr ? 0 : NIVAA.findIndex(v => v.id === id), V = NIVAA[vi]; if (!V) return kurs();
-  const l = jr ? JUNIOR : LEKSJONER.filter(l => l.nivaa === vi), ov = `#oppgave-${jr ? "nybegynner" : id}-1`, n = l.find(l => !lager.leksjoner[l.id]), igang = l.some(l => lager.leksjoner[l.id]);
-  ut.innerHTML = `<section class="nivtopp band n${vi}"><div class="inn"><p><a href="#kurs">Hele kurset</a></p><h1 tabindex="-1">${jr ? "Lær å løse Junior-sudoku" : vi ? "Teknikkene du trenger på " + V.navn : "Kurs for nybegynnere"}</h1></div></section>
-  <section class="band"><div class="inn stabel"><p>${["Ingen", "Én", "To", "Tre", "Fire"][l.length]} gratis leksjoner med eksempler du løser selv.${jr ? " Hver rad, kolonne og boks skal ha tallene 1 til 6, og hvert tall skal stå der én gang." : ""}</p>
+  const K = Object.hasOwn(SPOR, id) && SPOR[id], vi = K ? K.farge : NIVAA.findIndex(v => v.id === id), V = NIVAA[vi]; if (!V) return kurs();
+  const l = K ? K.leksjoner : LEKSJONER.filter(l => l.nivaa === vi), ov = K ? K.ov : `#oppgave-${id}-1`, n = l.find(l => !lager.leksjoner[l.id]), igang = l.some(l => lager.leksjoner[l.id]);
+  ut.innerHTML = `<section class="nivtopp band n${vi}"><div class="inn"><p><a href="#kurs">Hele kurset</a></p><h1 tabindex="-1">${K ? K.tittel : vi ? "Teknikkene du trenger på " + V.navn : "Kurs for nybegynnere"}</h1></div></section>
+  <section class="band"><div class="inn stabel">${K ? K.regel.map(t => `<p>${t}</p>`).join("") : ""}<p>${["Ingen", "Én", "To", "Tre", "Fire"][l.length]} gratis leksjoner med eksempler du løser selv.</p>
     <ol class="nivliste">${l.map(l => `<li><a href="#leksjon-${l.id}"><b>${l.navn}</b>${lager.leksjoner[l.id] ? "<small>Fullført</small>" : ""}<span>${l.ingress}</span></a></li>`).join("")}</ol>
     <div class="rekke">${n ? `<a class="knapp hoved" href="#leksjon-${n.id}">${igang ? "Fortsett" : "Start"}: ${n.navn}</a><a class="knapp" href="${ov}">Prøv en oppgave</a>` : `<a class="knapp hoved" href="${ov}">Prøv en oppgave</a>`}</div>
-    ${vi ? `<p>Teknikkene bygger på dem fra nivåene under. Er du ny, <a href="#${vi > 1 ? "kurs-" + NIVAA[vi - 1].id : "leksjon-reglene"}">${vi > 1 ? "tar du " + NIVAA[vi - 1].navn + " først" : "begynner du med reglene"}</a>.</p>` : ""}</div></section>${bokinfo()}`;
+    ${K && EKSTRA[id] ? `<h2 class="n${vi}" style="margin-top:14px">Øv her</h2><div class="n${vi}">${ovelser(id)}</div>` : ""}
+    ${!K && vi ? `<p>Teknikkene bygger på dem fra nivåene under. Er du ny, <a href="#${vi > 1 ? "kurs-" + NIVAA[vi - 1].id : "leksjon-reglene"}">${vi > 1 ? "tar du " + NIVAA[vi - 1].navn + " først" : "begynner du med reglene"}</a>.</p>` : ""}</div></section>${bokinfo()}`;
 }
 
 /* ---------- Leksjon ---------- */
@@ -248,10 +331,10 @@ function serOppgaver() {      // «ser»-leksjonen: hvilke av seks merkede ruter
     return [{ type: "ruter", fasit: f, g: tom, merk: m, sp: "Hvilke av de gule rutene ser den svarte?", vink: `Det er ${f.length} ruter. Sjekk rad, kolonne og boks.`, bra: "Riktig. De deler rad, kolonne eller boks med den svarte ruta." }]; });
 }
 function leksjon(id) {
-  const jr = JUNIOR.some(l => l.id === id), REKKE = jr ? JUNIOR : LEKSJONER, nr = REKKE.findIndex(l => l.id === id), L = REKKE[nr]; if (!L) return kurs(); LN = jr ? 6 : 9;
-  const V = NIVAA[L.nivaa], neste = REKKE[nr + 1], nivslutt = !neste || neste.nivaa !== L.nivaa;
-  const videre = `${neste ? `<a class="knapp hoved" href="#leksjon-${neste.id}">Neste: ${neste.navn}</a>` : ""}${nivslutt ? `<a class="knapp${neste ? "" : " hoved"}" href="#oppgaver">${jr ? "Øv på små sudokuer" : "Øv på " + V.navn.toLowerCase()}</a>` : ""}`;
-  ut.innerHTML = `<section class="nivtopp band n${L.nivaa}"><div class="inn"><p><a href="#${jr ? "kurs-junior" : "kurs"}">${jr ? "Kurset for Junior" : "Kurset"}</a>, leksjon ${nr + 1} av ${REKKE.length}${jr ? "" : ", " + V.navn.toLowerCase()}</p><h1 tabindex="-1">${L.navn}</h1><p>${L.ingress}</p></div></section>
+  const spor = Object.keys(SPOR).find(k => SPOR[k].leksjoner.some(l => l.id === id)), K = SPOR[spor], REKKE = K ? K.leksjoner : LEKSJONER, nr = REKKE.findIndex(l => l.id === id), L = REKKE[nr]; if (!L) return kurs(); LN = M.lag(K ? K.n : 9);
+  const vi = K ? K.farge : L.nivaa, V = NIVAA[vi], neste = REKKE[nr + 1], nivslutt = !neste || neste.nivaa !== L.nivaa;
+  const videre = `${neste ? `<a class="knapp hoved" href="#leksjon-${neste.id}">Neste: ${neste.navn}</a>` : ""}${nivslutt ? `<a class="knapp${neste ? "" : " hoved"}" href="${K ? K.ov : "#oppgaver"}">${K ? "Løs en hel oppgave" : "Øv på " + V.navn.toLowerCase()}</a>` : ""}`;
+  ut.innerHTML = `<section class="nivtopp band n${vi}"><div class="inn"><p><a href="#${K ? "kurs-" + spor : "kurs"}">${K ? K.navn : "Kurset"}</a>, leksjon ${nr + 1} av ${REKKE.length}${K ? "" : ", " + V.navn.toLowerCase()}</p><h1 tabindex="-1">${L.navn}</h1><p>${L.ingress}</p></div></section>
   <section class="band"><div class="inn" data-lek></div></section>`;
   const el = $("[data-lek]");
   if (!L.eks) return avslutning(el, L);
@@ -260,12 +343,12 @@ function leksjon(id) {
   if (ser) { const B = M.lag(9), g = Array(81).fill(0), vis = i => { b.tegn({ g, merk: legg(legg({}, B.ser[i], "enh"), [i], "sperr") }); $(".steg b").textContent = stor(rute(i)); $(".steg p").textContent = `Ruta ser de 20 gule rutene: 8 i raden, 8 i kolonnen og 4 til i boks ${B.boks(i) + 1}. Trykk på en annen rute for å se hva den ser.`; };
     const b = Rutenett(9, vis); b.el.addEventListener("flytt", e => vis(e.detail)); $("[data-b]", el).append(b.el); vis(40); $("[data-f]").parentNode.remove(); $("[data-nr]").remove();
   } else {
-    const steg = x.slice(0, L.demo || 1).flatMap((y, i) => forklaring(y).map(s => L.demo > 1 ? { ...s, t: s.t, ex: i + 1 } : s)); let k = 0;
-    const b = Rutenett(LN), vis = () => { const s = steg[k]; b.tegn(s); $(".steg b").textContent = (s.ex ? `Eksempel ${s.ex}: ` : "") + s.t; $(".steg p").textContent = s.tekst; $("[data-nr]").textContent = `Steg ${k + 1} av ${steg.length}`; $("[data-f]").disabled = !k; $("[data-n]").textContent = k === steg.length - 1 ? "Prøv selv" : "Neste steg"; };
-    $("[data-b]", el).append(b.el); vis();
+    const steg = x.slice(0, L.demo || 1).flatMap((y, i) => forklaring(y).map(s => paa({ ...s, B: LN, ...(L.demo > 1 && { ex: i + 1 }) }))); let k = 0, b, Bn;
+    const vis = () => { const s = steg[k]; if (s.B !== Bn) { b = Rutenett(Bn = s.B); $("[data-b]", el).replaceChildren(b.el); } b.tegn(s); $(".steg b").textContent = (s.ex ? `Eksempel ${s.ex}: ` : "") + s.t; $(".steg p").textContent = s.tekst; $("[data-nr]").textContent = `Steg ${k + 1} av ${steg.length}`; $("[data-f]").disabled = !k; $("[data-n]").textContent = k === steg.length - 1 ? "Prøv selv" : "Neste steg"; };
+    vis();
     $("[data-f]").onclick = () => { k--; vis(); }; $("[data-n]").onclick = () => { if (k < steg.length - 1) { k++; vis(); } else $("#prov").scrollIntoView(); };
   }
-  const oppg = ser ? serOppgaver() : x.slice(L.demo).map(oppgave), gjort = new Set();
+  const oppg = ser ? serOppgaver() : x.slice(L.demo).map(lagOppgave), gjort = new Set();
   const P = document.createElement("section"); P.className = "band papir"; P.id = "prov";
   P.innerHTML = `<div class="inn stabel"><div class="rekke" style="justify-content:space-between"><h2>Prøv selv</h2><div class="prikker" role="group" aria-label="Oppgaver">${oppg.map((_, i) => `<button type="button" aria-label="Oppgave ${i + 1}">${i + 1}</button>`).join("")}</div></div><div data-p></div></div>`;
   ut.append(P);
@@ -285,24 +368,39 @@ function avslutning(el, L) {
 }
 
 /* ---------- Oppgavene i boka: åpnes bare med QR-koden ved oppgaven (sudokurs.no/#<15 siffer>) ---------- */
-async function bokoppgave(kode) {         // gir {nr, bok, par: [oppgave, løsning]} eller null
+const hyller = {};      // bok/0.json til bok/f.json, hentes bare når en QR-kode åpnes
+const bokhylle = h => hyller[h] ||= fetch(`bok/${h}.json`).then(r => { if (!r.ok) throw Error("nett"); return r.json(); }).catch(e => { delete hyller[h]; throw e; });
+async function bokoppgave(kode) {         // gir { nokkel, nr, tittel, nivaa, farge, par: [oppgave, løsning], … } eller null
   if (!/^\d{15}$/.test(kode)) return null;
   // PBKDF2 med 300 000 runder gjør det for tregt å prøve seg fram til en kode. Må stemme med bygg/laas_bok.py.
   const e = t => new TextEncoder().encode(t), base = await crypto.subtle.importKey("raw", e(kode), "PBKDF2", false, ["deriveBits"]);
   const nokkel = [...new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: e("sudokurs.no/valdres-sudoku"), iterations: 300000 }, base, 256))].map(x => x.toString(16).padStart(2, "0")).join("");
   const sha = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", e(t + nokkel)));
-  const id = [...(await sha("id-")).slice(0, 8)].map(x => x.toString(16).padStart(2, "0")).join(""), laast = Object.hasOwn(BOKA, id) && BOKA[id]; if (!laast) return null;
-  const strom = (await Promise.all([0, 1, 2].map(i => sha(i + "-")))).flatMap(a => [...a]);
-  const [nr, ...r] = laast.match(/../g).map((x, i) => parseInt(x, 16) ^ strom[i]);
-  return { nr, bok: r.length === 36 ? "junior" : "bok", par: [r.map(x => x > 15 ? x - 16 : 0).join(""), r.map(x => x % 16).join("")] };
+  const id = [...(await sha("id-")).slice(0, 8)].map(x => x.toString(16).padStart(2, "0")).join(""), hylle = await bokhylle(id[0]), laast = Object.hasOwn(hylle, id) && hylle[id]; if (!laast) return null;
+  const strom = (await Promise.all([...Array(Math.ceil(laast.length / 64)).keys()].map(i => sha(i + "-")))).flatMap(a => [...a]);
+  const klar = laast.match(/../g).map((x, i) => parseInt(x, 16) ^ strom[i]), [nr, ...r] = klar;
+  if (nr === 255) {       // de nyere bøkene: JSON. b: bok, t: tittel, n: nr, v: nivå, f: farge, p og l: oppgave og løsning, d: diagonal, u: bur, s: bildeserie, x: eget navn
+    const o = JSON.parse(new TextDecoder().decode(new Uint8Array(r)));
+    return { nokkel: o.b + ":" + o.n, id: `bok.${o.b}-${o.n}`, bok: o.b, nr: o.n, tittel: o.t, nivaa: o.v, farge: o.f, par: [o.p, o.l], diagonal: o.d, bur: o.u?.map(([sum, ruter]) => ({ sum, ruter })), sett: o.s, navn: o.x };
+  }
+  const jr = r.length === 36, farge = Math.ceil(nr / (jr ? 48 : 50));
+  return { nokkel: (jr ? "j" : "") + nr, id: (jr ? "junior-" : "bok-") + nr, nr, tittel: "Valdres-sudoku" + (jr ? " junior" : ""), nivaa: NIVAA[farge].navn, farge, par: [r.map(x => x > 15 ? x - 16 : 0).join(""), r.map(x => x % 16).join("")] };
 }
-const aapnet = () => Object.entries(lager.bok).filter(([n, k]) => /^j?\d+$/.test(n) && /^\d{15}$/.test(k));
-const bokinfo = () => `<section class="band gul" id="boka"><div class="inn stabel"><h2>Har du boka?</h2><p>Ved hver oppgave i Valdres-sudoku og Valdres-sudoku junior står det en QR-kode. Skann den med kameraet på mobilen, så åpner den samme oppgaven her.</p>${aapnet().length ? `<p><b>Oppgaver du har åpnet på denne enheten</b></p><div class="aapnet">${aapnet().map(([n, k]) => `<a href="#${k}">${n.replace("j", "Junior ")}${lager.lost[n[0] === "j" ? "junior-" + n.slice(1) : "bok-" + n] ? "<small>løst</small>" : ""}</a>`).join("")}</div>` : ""}</div></section>`;
+/* Oppgavene som er åpnet på denne enheten, samlet per bok */
+function aapnet() {
+  const B = {}; if (!lager.titler || typeof lager.titler !== "object") lager.titler = {};
+  for (const [n, k] of Object.entries(lager.bok)) { const m = n.match(/^(?:(j)|([a-z]+):)?(\d+)$/); if (!m || !/^\d{15}$/.test(k)) continue;
+    const [, j, b, nr] = m, o = b && lager.titler[n] || {}; (B[j ? "Valdres-sudoku junior" : b ? o.tittel || "Sudokubok" : "Valdres-sudoku"] ||= []).push({ nr: +nr, kode: k, navn: o.navn || nr, lost: lager.lost[j ? "junior-" + nr : b ? `bok.${b}-${nr}` : "bok-" + nr] }); }
+  return Object.entries(B).map(([t, l]) => [t, l.sort((a, b) => a.nr - b.nr)]);
+}
+const rens = t => String(t).replace(/[<>&"]/g, "");
+const bokinfo = () => `<section class="band gul" id="boka"><div class="inn stabel"><h2>Har du boka?</h2><p>Ved hver oppgave i sudokubøkene våre står det en QR-kode. Skann den med kameraet på mobilen, så åpner den samme oppgaven her.</p>${aapnet().length ? `<p><b>Oppgaver du har åpnet på denne enheten</b></p>${aapnet().map(([t, l]) => `<h3>${rens(t)}</h3><div class="aapnet">${l.map(o => `<a href="#${o.kode}">${rens(o.navn)}${o.lost ? "<small>løst</small>" : ""}</a>`).join("")}</div>`).join("")}` : ""}</div></section>`;
 async function bokside(kode) {
   ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Åpner oppgaven …</h1></div></section>`;
-  let o = null; try { o = await bokoppgave(kode); } catch (e) {}
+  let o = null, nett = false; try { o = await bokoppgave(kode); } catch (e) { nett = true; }
   if (location.hash.slice(1) !== kode) return;      // leseren har gått videre
-  if (o) { lager.bok[(o.bok === "junior" ? "j" : "") + o.nr] = kode; lagre(); spill(o.bok, o.nr, o.par); }
+  if (o) { lager.bok[o.nokkel] = kode; aapnet(); if (o.bok) lager.titler[o.nokkel] = { tittel: o.tittel, ...(o.navn && { navn: o.navn }) }; lagre(); spill(null, o.nr, o); }
+  else if (nett) { ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Fikk ikke hentet oppgaven</h1><p>Sjekk at du er på nett, og prøv igjen.</p><div class="rekke"><button class="knapp hoved" type="button" data-igjen>Prøv igjen</button></div></div></section>`; $("[data-igjen]").onclick = () => bokside(kode); }
   else ut.innerHTML = `<section class="band"><div class="inn stabel"><h1 tabindex="-1">Fant ikke oppgaven</h1><p>QR-koden ble ikke lest riktig. Skann den en gang til, i godt lys og med hele koden i bildet.</p><div class="rekke"><a class="knapp hoved" href="#oppgaver">Se de andre oppgavene</a></div></div></section>`;
   tittel();
 }
@@ -310,34 +408,36 @@ async function bokside(kode) {
 /* ---------- Oppgaver ---------- */
 function oppgaver() {
   ut.innerHTML = `<section class="band"><div class="inn"><h1 tabindex="-1">Oppgaver</h1><p style="margin:14px 0 18px">60 egne sudokuer, tolv på hvert nivå. De blir litt vanskeligere for hvert nummer. Du kan stoppe når du vil og fortsette senere på samme maskin.</p><p style="margin-bottom:34px">Har du boka? <a href="#boka">Skann QR-koden ved oppgaven</a>.</p>${NIVAA.map((v, i) => { const l = OPPGAVER[v.id], n = l.filter((_, j) => lager.lost[v.id + "-" + (j + 1)]).length;
-    return `<div class="nivaa n${i}"><h2>${v.navn}</h2><p>${v.over} ${n ? `<b>${n} av ${l.length} løst.</b>` : ""}</p><div class="valgliste">${l.map((_, j) => { const id = v.id + "-" + (j + 1), lo = lager.lost[id], sp = lager.spill[id]; return `<a href="#oppgave-${id}" class="${lo ? "lost" : ""}" aria-label="${v.navn} ${j + 1}${lo ? ", løst" : sp ? ", påbegynt" : ""}">${j + 1}${lo ? "<small>løst</small>" : sp ? "<small>i gang</small>" : ""}</a>`; }).join("")}</div></div>`; }).join("")}</div></section>${bokinfo()}${bokband()}`;
+    return `<div class="nivaa n${i}"><h2>${v.navn}</h2><p>${v.over} ${n ? `<b>${n} av ${l.length} løst.</b>` : ""}</p><div class="valgliste">${l.map((_, j) => { const id = v.id + "-" + (j + 1), lo = lager.lost[id], sp = lager.spill[id]; return `<a href="#oppgave-${id}" class="${lo ? "lost" : ""}" aria-label="${v.navn} ${j + 1}${lo ? ", løst" : sp ? ", påbegynt" : ""}">${j + 1}${lo ? "<small>løst</small>" : sp ? "<small>i gang</small>" : ""}</a>`; }).join("")}</div></div>`; }).join("")}<h2 style="margin:20px 0">Andre typer sudoku</h2>${Object.keys(EKSTRA).map(id => `<div class="nivaa n${SPOR[id].farge}"><h2>${SPOR[id].navn}</h2><p>${SPOR[id].kort} <a href="#kurs-${id}">Lær hvordan</a>.</p>${ovelser(id)}</div>`).join("")}</div></section>${bokinfo()}${bokband()}`;
 }
 
 let tastlytter = null;
-function spill(niv, nr, bok) {              // bok: [oppgave, løsning] når oppgaven er hentet med kode
-  const vi = bok ? Math.ceil(nr / (niv === "junior" ? 48 : 50)) : NIVAA.findIndex(v => v.id === niv), V = NIVAA[vi], par = bok || V && OPPGAVER[niv][nr - 1]; if (!par) return oppgaver();
-  const [p, l] = par, n = Math.sqrt(p.length), B = M.lag(n), id = niv + "-" + nr, gitt = [...p].map(Number), los = [...l].map(Number), tomt = () => Array(B.N).fill(0);
+function spill(niv, nr, bok) {              // bok: oppgaven fra bokoppgave() når den er åpnet med QR-koden
+  const E = !bok && Object.hasOwn(EKSTRA, niv) && EKSTRA[niv], x = E && E[nr - 1], vi = bok ? bok.farge : E ? SPOR[niv].farge : NIVAA.findIndex(v => v.id === niv), V = NIVAA[vi], par = bok ? bok.par : E ? x && [x.p, x.l] : V && OPPGAVER[niv][nr - 1]; if (!par) return oppgaver();
+  const [p, l] = par, n = Math.sqrt(p.length), B = lagBrett({ ...(bok || x), n }), liten = n === 4, id = bok ? bok.id : niv + "-" + nr, gitt = [...p].map(Number), los = [...l].map(Number), tomt = () => Array(B.N).fill(0), antallNiv = E ? E.length : 12;
+  const regel = B.bur ? "Tallet i hjørnet av et bur er summen av rutene i buret. Samme tall kan ikke stå to ganger i et bur." : B.diagonal ? "De to lange diagonalene skal også ha tallene 1 til 9." : liten ? `Hver rad, kolonne og boks skal ha ${B.ord ? "alle fire bildene" : "tallene 1 til 4"}.` : "";
   let S = lager.spill[id]; if (!S || !Array.isArray(S.v) || S.v.length !== B.N) S = { v: gitt.slice(), not: tomt(), strek: tomt(), auto: false };
   let valgt = -1, tallmodus = !!lager.tallforst, valgtTall = -1, notat = false, hist = [], hint = null, feil = new Set(), ferdig = false;
-  ut.innerHTML = `<section class="nivtopp band n${vi}"><div class="inn"><p>${bok ? `<a href="#boka">Fra boka Valdres-sudoku${niv === "junior" ? " junior" : ""}</a>, ${V.navn.toLowerCase()}` : `<a href="#oppgaver">Oppgaver</a>`}</p><h1 tabindex="-1">${bok ? "Oppgave" : V.navn} ${nr}</h1></div></section><section class="band"><div class="inn duo"><div class="stabel" data-b></div><div class="stabel"><p class="melding" role="status" data-m></p><div class="rekke" data-h></div><div class="modus" role="group" aria-label="Rekkefølge"><button type="button" data-modus="0">Rute først</button><button type="button" data-modus="1">Tall først</button></div><div class="tast" data-t></div><div class="verktoy"><button type="button" data-a="notat" aria-pressed="false">Notat</button><button type="button" data-a="visk">Visk ut</button><button type="button" data-a="angre">Angre</button><button type="button" data-a="kand">Alle notater</button><button type="button" data-a="sjekk">Sjekk</button><button type="button" class="hint" data-a="hint">Hint</button></div><p class="liten">Med «Rute først» velger du en rute og så tallet. Med «Tall først» velger du et tall og trykker på alle rutene som skal ha det. Med Notat på skriver du små kandidater. På tastatur bruker du piltaster, tall, N for notat og Backspace for å viske ut.</p><button type="button" class="lenke" data-a="ny" style="justify-self:start">Start oppgaven på nytt</button></div></div></section>`;
+  ut.innerHTML = `<section class="nivtopp band n${vi}"><div class="inn"><p>${bok ? `<a href="#boka">Fra boka ${rens(bok.tittel)}</a>, ${rens(bok.nivaa).toLowerCase()}` : E ? `<a href="#kurs-${niv}">${SPOR[niv].navn}</a>` : `<a href="#oppgaver">Oppgaver</a>`}</p><h1 tabindex="-1">${bok ? rens(bok.navn || "Oppgave " + nr) : E ? "Oppgave " + nr : V.navn + " " + nr}</h1></div></section><section class="band"><div class="inn duo"><div class="stabel" data-b></div><div class="stabel">${regel ? `<p>${regel}</p>` : ""}<p class="melding" role="status" data-m></p><div class="rekke" data-h></div><div class="modus" role="group" aria-label="Rekkefølge"><button type="button" data-modus="0">Rute først</button><button type="button" data-modus="1">${B.ord ? "Bilde" : "Tall"} først</button></div><div class="tast" data-t></div><div class="verktoy">${liten ? "" : `<button type="button" data-a="notat" aria-pressed="false">Notat</button>`}<button type="button" data-a="visk">Visk ut</button><button type="button" data-a="angre">Angre</button>${liten ? "" : `<button type="button" data-a="kand">Alle notater</button>`}<button type="button" data-a="sjekk">Sjekk</button><button type="button" class="hint" data-a="hint">Hint</button></div>${liten ? "" : `<p class="liten">Med «Rute først» velger du en rute og så tallet. Med «Tall først» velger du et tall og trykker på alle rutene som skal ha det. Med Notat på skriver du små kandidater. På tastatur bruker du piltaster, tall, N for notat og Backspace for å viske ut.</p>`}<button type="button" class="lenke" data-a="ny" style="justify-self:start">Start oppgaven på nytt</button></div></div></section>`;
   const m = $("[data-m]"), H = $("[data-h]"), si = (t, k = "") => { m.textContent = t; m.className = "melding " + k; };
+  const hvaer = B.ord ? "bilde" : "tall", valgtTekst = v => `${stor("" + T(B, v))} er valgt. Trykk på rutene som skal ha ${hvaer}et.`;
   const velg = i => {
     if (!tallmodus || ferdig) { valgt = valgt === i ? -1 : i; return tegn(); }
     valgt = -1;
-    if (gitt[i]) { valgtTall = gitt[i]; si(`${gitt[i]} er valgt. Trykk på rutene som skal ha tallet.`); return tegn(); }   // trykk på et fast tall velger det tallet
-    if (valgtTall < 0) { si("Velg et tall først, og trykk så på rutene."); return tegn(); }
+    if (gitt[i]) { valgtTall = gitt[i]; si(valgtTekst(gitt[i])); return tegn(); }   // trykk på et fast tall velger det tallet
+    if (valgtTall < 0) { si(`Velg et ${hvaer} først, og trykk så på rutene.`); return tegn(); }
     valgt = i; if (valgtTall) tall(valgtTall); else visk(); valgt = -1; tegn();
   };
-  const settModus = m => { tallmodus = m; lager.tallforst = m; lagre(); valgt = -1; valgtTall = -1; hint = null; H.innerHTML = ""; si(m ? "Velg et tall, og trykk på alle rutene som skal ha det." : "Velg en rute, og så tallet."); tegn(); };
-  const velgTall = v => { if (ferdig) return; valgtTall = valgtTall === v ? -1 : v; valgt = -1; if (hint) { hint = null; H.innerHTML = ""; } si(valgtTall < 0 ? "Velg et tall." : v ? `${v} er valgt. Trykk på rutene som skal ha tallet.` : "Trykk på rutene du vil viske ut."); tegn(); };
-  const b = Rutenett(n, velg); b.el.addEventListener("flytt", e => { if (tallmodus) return; valgt = e.detail; tegn(); }); $("[data-b]").append(b.el);
-  $("[data-t]").classList.toggle("seks", n === 6); $("[data-t]").innerHTML = [...Array(n)].map((_, i) => `<button type="button" data-d="${i + 1}">${i + 1}</button>`).join("");
+  const settModus = m => { tallmodus = m; lager.tallforst = m; lagre(); valgt = -1; valgtTall = -1; hint = null; H.innerHTML = ""; si(m ? `Velg et ${hvaer}, og trykk på alle rutene som skal ha det.` : `Velg en rute, og så ${hvaer}et.`); tegn(); };
+  const velgTall = v => { if (ferdig) return; valgtTall = valgtTall === v ? -1 : v; valgt = -1; if (hint) { hint = null; H.innerHTML = ""; } si(valgtTall < 0 ? `Velg et ${hvaer}.` : v ? valgtTekst(v) : "Trykk på rutene du vil viske ut."); tegn(); };
+  const b = Rutenett(B, velg); b.el.addEventListener("flytt", e => { if (tallmodus) return; valgt = e.detail; tegn(); }); $("[data-b]").append(b.el);
+  if (klasse(n)) $("[data-t]").classList.add(klasse(n)); $("[data-t]").innerHTML = taster(B);
   const kopi = () => ({ v: S.v.slice(), not: S.not.slice(), strek: S.strek.slice(), auto: S.auto });
   const husk = () => { hist.push(kopi()); if (hist.length > 300) hist.shift(); hint = null; H.innerHTML = ""; feil.clear(); };
   const lagreSpill = () => { lager.spill[id] = S; lagre(); };
-  const mulig = () => M.kandidater(n, S.v, S.strek);
+  const mulig = () => M.kandidater(B, S.v, S.strek);
   /* Kandidater brukeren selv har strøket i notatene regnes med, men aldri riktig tall */
-  const strekFull = () => S.strek.map((s, i) => { let r = s; if (S.auto && !S.v[i] && S.not[i]) r |= M.kandidater(n, S.v)[i] & ~S.not[i]; return r & ~M.bit(los[i]); });
+  const strekFull = () => S.strek.map((s, i) => { let r = s; if (S.auto && !S.v[i] && S.not[i]) r |= M.kandidater(B, S.v)[i] & ~S.not[i]; return r & ~M.bit(los[i]); });
   function tegn() {
     const merk = {}, d = tallmodus ? valgtTall : valgt >= 0 && S.v[valgt];
     if (hint) { for (const i in hint.merk) legg(merk, [i], hint.merk[i]); }
@@ -350,15 +450,15 @@ function spill(niv, nr, bok) {              // bok: [oppgave, løsning] når opp
     $("[data-a=visk]").setAttribute("aria-pressed", tallmodus && valgtTall === 0);
     $$("[data-d]").forEach(k => k.setAttribute("aria-pressed", tallmodus && valgtTall === +k.dataset.d));
     $$("[data-d]").forEach(k => k.classList.toggle("ferdig", S.v.filter(v => v === +k.dataset.d).length >= n));
-    $("[data-a=notat]").setAttribute("aria-pressed", notat); $("[data-a=angre]").disabled = !hist.length;
+    $("[data-a=notat]")?.setAttribute("aria-pressed", notat); $("[data-a=angre]").disabled = !hist.length;
   }
   function sett(i, v) { S.v[i] = v; S.not[i] = 0; for (const j of B.ser[i]) S.not[j] &= ~M.bit(v); }
   function tall(v) {
-    if (ferdig) return; if (valgt < 0) return si("Velg en rute først."); if (gitt[valgt]) return si("Det tallet sto der fra start.");
+    if (ferdig) return; if (valgt < 0) return si("Velg en rute først."); if (gitt[valgt]) return si("Den ruta var fylt fra start.");
     if (v > n) return; husk();
     if (notat && !S.v[valgt]) { S.not[valgt] ^= M.bit(v); si(""); }
     else if (notat) { hist.pop(); si("Visk ut tallet før du skriver notater i ruta."); }
-    else if (S.v[valgt] === v) visk(true); else { if (S.v[valgt]) visk(true); sett(valgt, v); si([...B.ser[valgt]].some(j => S.v[j] === v) ? `${v} står allerede i en rute som denne ser.` : "", "nei"); if (!m.textContent) si(""); }
+    else if (S.v[valgt] === v) visk(true); else { if (S.v[valgt]) visk(true); sett(valgt, v); si([...B.ser[valgt]].some(j => S.v[j] === v) ? `${stor("" + T(B, v))} står allerede i en rute som denne ser.` : "", "nei"); if (!m.textContent) si(""); }
     lagreSpill(); tegn(); slutt();
   }
   function visk(stille) { if (valgt < 0 || gitt[valgt] || ferdig) return; if (!stille) { husk(); si(""); } S.v[valgt] = 0; S.not[valgt] = 0;
@@ -368,25 +468,27 @@ function spill(niv, nr, bok) {              // bok: [oppgave, løsning] når opp
     const gale = S.v.flatMap((v, i) => v !== los[i] ? [i] : []);
     if (gale.length) { feil = new Set(gale); si(`Alle rutene er fylt, men ${gale.length} ${gale.length === 1 ? "tall stemmer" : "tall stemmer"} ikke. De er røde.`, "nei"); return tegn(); }
     ferdig = true; hint = null; valgt = -1; lager.lost[id] = 1; delete lager.spill[id]; if (id === "ekspert-1") lager.leksjoner.arbeidsrekkefolge = 1; lagre(); tegn();
-    si(id === "ekspert-1" ? "Løst! Du har bestått eksamen, og du kan nå alle teknikkene i kurset." : "Løst! Alle tallene er riktige.", "ok");
-    H.innerHTML = bok ? `<p>Skann QR-koden ved neste oppgave i boka for å fortsette.</p><a class="knapp" href="#oppgaver">Flere oppgaver på nett</a>` : nr < 12 ? `<a class="knapp hoved" href="#oppgave-${niv}-${nr + 1}">Neste oppgave</a><a class="knapp" href="#oppgaver">Alle oppgaver</a>` : `<a class="knapp hoved" href="#oppgaver">Velg et nytt nivå</a><a class="knapp" href="#butikk">200 til i boka</a>`;
+    si(id === "ekspert-1" ? "Løst! Du har bestått eksamen, og du kan nå alle teknikkene i kurset." : liten ? "Bra jobbet! Alt er riktig." : "Løst! Alle tallene er riktige.", "ok");
+    H.innerHTML = bok ? `<p>Skann QR-koden ved neste oppgave i boka for å fortsette.</p><a class="knapp" href="#oppgaver">Flere oppgaver på nett</a>` : nr < antallNiv ? `<a class="knapp hoved" href="#oppgave-${niv}-${nr + 1}">Neste oppgave</a><a class="knapp" href="#oppgaver">Alle oppgaver</a>` : `<a class="knapp hoved" href="#oppgaver">Velg et nytt nivå</a><a class="knapp" href="#butikk">200 til i boka</a>`;
   }
   function gi() {
     if (ferdig) return;
     const gale = S.v.flatMap((v, i) => v && v !== los[i] ? [i] : []);
-    if (gale.length) { hint = { merk: legg({}, gale, "feil") }; si(`${gale.length === 1 ? `Tallet i ${M.rute(n, gale[0])} stemmer` : `${gale.length} tall stemmer`} ikke. Rett det før du går videre.`, "nei"); H.innerHTML = `<button class="knapp" type="button">Fjern for meg</button>`; H.firstChild.onclick = () => { husk(); gale.forEach(i => { S.v[i] = 0; S.not[i] = 0; }); if (S.auto) { const c = mulig(); gale.forEach(i => S.not[i] = c[i]); } si(""); lagreSpill(); tegn(); }; return tegn(); }
+    if (gale.length) { hint = { merk: legg({}, gale, "feil") }; si(`${gale.length === 1 ? `${B.ord ? "Bildet" : "Tallet"} i ${M.rute(n, gale[0])} stemmer` : `${gale.length} tall stemmer`} ikke. Rett det før du går videre.`, "nei"); H.innerHTML = `<button class="knapp" type="button">Fjern for meg</button>`; H.firstChild.onclick = () => { husk(); gale.forEach(i => { S.v[i] = 0; S.not[i] = 0; }); if (S.auto) { const c = mulig(); gale.forEach(i => S.not[i] = c[i]); } si(""); lagreSpill(); tegn(); }; return tegn(); }
     if (!hint || !hint.s) {
-      const st = strekFull(), s = M.neste(n, S.v, M.kandidater(n, S.v, st)); if (!s) return si("Fant ikke noe neste steg. Prøv Sjekk.");
-      const f = M.forklar(n, s), E = s.enhet ? enhet(n, s.enhet) : s.linjer ? s.linjer.flatMap(e => enhet(n, e)) : [s.midt ?? s.ruter[0]];
-      hint = { s, f, st, merk: legg({}, E, s.enhet || s.linjer ? "enh" : "pat") }; valgt = -1;
+      const st = strekFull(), s = M.neste(B, S.v, M.kandidater(B, S.v, st)); if (!s) { if (!S.v.includes(0)) return; const c = mulig(), i = S.v.flatMap((v, i) => v ? [] : [i]).sort((a, b) => M.POP(c[a]) - M.POP(c[b]))[0];
+        si("Alt stemmer så langt, men jeg finner ikke noe steg jeg kan forklare her. Vil du ha ett tall, så kommer du videre?"); H.innerHTML = `<button class="knapp hoved" type="button">Gi meg ett tall</button>`;
+        H.firstChild.onclick = () => { husk(); sett(i, los[i]); valgt = -1; si(`${stor("" + T(B, los[i]))} skal stå i ${M.rute(n, i)}.`); lagreSpill(); tegn(); slutt(); }; return; }
+      const f = M.forklar(B, s), E = s.bur ? s.bur.ruter : s.omraade ? s.omraade.ruter : s.enhet ? enhet(B, s.enhet) : s.linjer ? s.linjer.flatMap(e => enhet(B, e)) : s.fargeA ? [] : [s.midt ?? s.ruter[0]];
+      hint = { s, f, st, merk: legg({}, E, s.enhet || s.linjer || s.bur || s.omraade ? "enh" : "pat") }; valgt = -1;
       si(f.vink); H.innerHTML = `<button class="knapp hoved" type="button">Forklar</button>`; H.firstChild.onclick = gi; return tegn();
     }
     if (hint.full) return; hint.full = true; const s = hint.s;
     if (s.stryk && !S.auto) { S.auto = true; }
     if (s.stryk) { S.strek = hint.st.slice(); const c = mulig(); S.not = S.v.map((v, i) => v ? 0 : c[i]); }
-    legg(hint.merk, s.ruter, s.sett ? "mal" : "pat"); if (s.stryk) { hint.strek = Object.fromEntries(s.stryk); legg(hint.merk, s.stryk.map(a => a[0]), "mal"); }
+    if (s.fargeA) legg(legg(hint.merk, s.fargeA, "pat"), s.fargeB, "blaa"); else legg(hint.merk, s.ruter, s.sett ? "mal" : "pat"); if (s.stryk) { hint.strek = Object.fromEntries(s.stryk); legg(hint.merk, s.stryk.map(a => a[0]), "mal"); }
     m.className = "melding"; m.innerHTML = `<b>${M.NAVN[s.t]}.</b> `; m.append(hint.f.tekst);
-    H.innerHTML = `<button class="knapp hoved" type="button">${s.sett ? `Sett inn ${s.sett[1]}` : "Stryk for meg"}</button>`;
+    H.innerHTML = `<button class="knapp hoved" type="button">${s.sett ? `Sett inn ${T(B, s.sett[1])}` : "Stryk for meg"}</button>`;
     H.firstChild.onclick = () => { husk(); if (s.sett) sett(...s.sett); else for (const [i, k] of s.stryk) { S.strek[i] |= k; S.not[i] &= ~k; } si(""); lagreSpill(); tegn(); slutt(); };
     lagreSpill(); tegn();
   }
@@ -398,8 +500,8 @@ function spill(niv, nr, bok) {              // bok: [oppgave, løsning] når opp
     ny() { husk(); S = { v: gitt.slice(), not: tomt(), strek: tomt(), auto: false }; if (ferdig) { ferdig = false; } si("Oppgaven er nullstilt. Trykk Angre hvis du ikke mente det."); delete lager.spill[id]; lagre(); tegn(); },
   };
   $(".duo").onclick = e => { const d = e.target.closest("[data-d]"), a = e.target.closest("[data-a]"), mo = e.target.closest("[data-modus]"); if (mo) settModus(!!+mo.dataset.modus); else if (d) (tallmodus ? velgTall : tall)(+d.dataset.d); else if (a) A[a.dataset.a](); };
-  tastlytter = e => { if (e.ctrlKey || e.metaKey || e.altKey || $("#kurv").open) return; if (/^[1-9]$/.test(e.key) && +e.key <= n) { (tallmodus ? velgTall : tall)(+e.key); e.preventDefault(); } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { A.visk(); e.preventDefault(); } else if (e.key === "n" || e.key === "N") A.notat(); };
-  si(lager.lost[id] && !lager.spill[id] ? "Du har løst denne før. Prøv gjerne igjen." : lager.spill[id] ? "Velkommen tilbake. Fortsett der du slapp." : tallmodus ? "Velg et tall, og trykk på alle rutene som skal ha det." : "Trykk på en ledig rute for å begynne."); tegn();
+  tastlytter = e => { if (e.ctrlKey || e.metaKey || e.altKey || $("#kurv").open) return; if (/^[1-9]$/.test(e.key) && +e.key <= n) { (tallmodus ? velgTall : tall)(+e.key); e.preventDefault(); } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { A.visk(); e.preventDefault(); } else if ((e.key === "n" || e.key === "N") && !liten) A.notat(); };
+  si(lager.lost[id] && !lager.spill[id] ? "Du har løst denne før. Prøv gjerne igjen." : lager.spill[id] ? "Velkommen tilbake. Fortsett der du slapp." : tallmodus ? `Velg et ${hvaer}, og trykk på alle rutene som skal ha det.` : "Trykk på en ledig rute for å begynne."); tegn();
 }
 
 /* ---------- Butikk ---------- */

@@ -38,8 +38,8 @@ header nav{display:flex;gap:4px}header nav a{text-decoration:none;font-weight:60
 .brett .valgt{box-shadow:inset 0 0 0 3.5px var(--blaa)}
 .brett .feil{background:#fbd9d4;color:var(--rod)}
 .brett .kryss::after{content:"";position:absolute;inset:32%;background:linear-gradient(45deg,transparent 44%,#8d949c 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#8d949c 44% 56%,transparent 56%)}
-.kand{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;padding:4%;font-size:3.3cqw;font-weight:600;color:#3f4750}
-.seks .kand{font-size:4.6cqw}.brett button>u{text-decoration:none;font-size:4.3cqw;color:#3f4750}.brett button>u.vekk{color:var(--rod);text-decoration:line-through;text-decoration-thickness:2px}.kand i{font-style:normal;display:grid;place-items:center;line-height:1}
+.kand{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,minmax(0,1fr));padding:4%;font-size:3.3cqw;font-weight:600;color:#3f4750}
+.seks .kand{grid-template-rows:1fr 1fr;font-size:4.6cqw}.brett button>u{text-decoration:none;font-size:4.3cqw;color:#3f4750}.brett button>u.vekk{color:var(--rod);text-decoration:line-through;text-decoration-thickness:2px}.kand i{font-style:normal;display:grid;place-items:center;line-height:1}
 .kand .vekk{color:var(--rod);text-decoration:line-through;text-decoration-thickness:2px;font-weight:700}
 
 /* Forsiden */
@@ -98,3 +98,15 @@ footer{background:var(--ink);color:#fff;padding:36px var(--side);display:flex;fl
 .modus{display:grid;grid-template-columns:1fr 1fr;max-width:540px;border:2px solid var(--ink);border-radius:9px;overflow:hidden}.modus button{min-height:46px;border:0;background:#fff;font-weight:700}.modus button[aria-pressed=true]{background:var(--ink);color:#fff}
 .nivliste{list-style:none;padding:0;margin:0;border-top:2px solid var(--ink)}.nivliste li{margin:0;border-bottom:1px solid var(--ink)}.nivliste a{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:14px 0;text-decoration:none;color:inherit}.nivliste b{font-size:1.15rem}.nivliste span{grid-column:1/-1}.nivliste a:hover b{text-decoration:underline}
 .tast.seks{grid-template-columns:repeat(6,minmax(0,1fr))}
+
+/* 4 x 4 for de minste, bilder, diagonaler og killer-bur */
+.tast.fire{grid-template-columns:repeat(4,minmax(0,1fr))}.tast.fire button{min-height:76px;font-size:1.8rem;display:grid;place-items:center}.tast .bilde{width:60px;height:60px}
+.brett.fire{max-width:460px}.brett.fire button{font-size:13cqw}.fire .kand{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;font-size:7cqw}
+.bilde{display:block;width:78%;aspect-ratio:1}.bilde svg{display:block;width:100%;height:100%}
+.brett .egen .bilde [stroke="#000"]{stroke:var(--blaa)}.brett .svar .bilde [stroke="#000"]{stroke:var(--gronn)}.brett .feil .bilde [stroke="#000"]{stroke:var(--rod)}.brett .sperr .bilde svg{background:#fff;border-radius:12%}
+.brett .blaa{background:#b9d3f2}
+.brett button{isolation:isolate}.brett button>:not(.dia,.bur,.sum){grid-area:1/1}
+.dia{position:absolute;inset:0;z-index:-1}.dia.d1{background:linear-gradient(to top right,transparent calc(50% - 1.5px),#c3cad2 calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px))}.dia.d2{background:linear-gradient(to bottom right,transparent calc(50% - 1.5px),#c3cad2 calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px))}
+.bur{position:absolute;inset:0;z-index:-1;border:0 dashed #4b545e}.bur.o{top:2px;border-top-width:1.5px}.bur.h{right:2px;border-right-width:1.5px}.bur.n{bottom:2px;border-bottom-width:1.5px}.bur.v{left:2px;border-left-width:1.5px}
+.brett .sum{position:absolute;top:0;left:0;padding:2px 2px 0 3px;font:700 max(9px,2.3cqw)/1 Figtree,sans-serif;color:var(--ink);background:#fff;border-radius:2px;border:0;display:block}
+.killer button{font-size:5.4cqw}.killer .kand{inset:30% 13% 12% 13%;padding:0;font-size:2.3cqw}
