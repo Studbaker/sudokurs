@@ -1,6 +1,6 @@
 /* Aktivitetsteller, på samme måte som på valdresbok.no: korte signaler til et Apps Script, som teller opp i et Google-regneark.
    Bare hva som skjedde: besøk, leksjon fullført, oppgave åpnet med QR-kode og oppgave løst. Ingen informasjonskapsler,
-   ingen IP-adresse, ingenting som kjenner igjen leseren, og aldri koden fra boka. Skriptet ligger i bygg/teller-apps-script.js.
+   ingen IP-adresse, ingenting som kjenner igjen leseren, og aldri koden fra boka. Skriptet ligger i bygg/sudokurs-apps-script.js.
    Egne besøk telles ikke etter at du én gang har åpnet sudokurs.no/?ikketell i nettleseren. sudokurs.no/?tell slår det på igjen. */
 const TELLER = { url: null };      // Apps Script-adressen (…/exec). null = ingenting sendes
 const tell = (() => {
