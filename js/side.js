@@ -516,8 +516,13 @@ function spill(niv, nr, bok) {              // bok: oppgaven fra bokoppgave() n�
   const hent = async () => { const l = await hentTopp(tn); svarer = !!l; if (l) topp = l; visTopp(); };
   const paaLista = () => forsteLosning && tid !== null && !bruk.h && (!dg || id === "dagens-" + iDag()) && (lista().length < 5 || Math.floor(tid) < lista()[4].t);
   let forsteLosning = !lager.lost[id];
+  // Neste oppgave for den som ikke vil føre navn: [adresse, tekst]. I bøkene er det neste nummer, åpnet hvis leseren har skannet den før, ellers i oversikten.
+  const neste = () => {
+    if (iBok) { const n = nr + 1; if (n > BOKLISTE[bok.serie].n) return [ovLenke(bok.serie, nr), "gå til oversikten"]; const k = lager.bok[bokNokkel(bok.serie, n)]; return [/^\d{15}$/.test(k) ? "#" + k : `#oversikt-${bok.serie}-${n}`, "gå til neste"]; }
+    const v = dg ? NIVAA[bok.farge].id : niv, l = dg ? OPPGAVER[v].findIndex((_, i) => !lager.lost[v + "-" + (i + 1)]) + 1 : nr < antallNiv ? nr + 1 : 0;
+    return l ? [`#oppgave-${v}-${l}`, "gå til neste"] : ["#oppgaver", "gå til oppgavene"]; };
   const spoerNavn = () => { const kan = paaLista(); forsteLosning = false; if (!kan) return; const f = document.createElement("form"), t = Math.max(1, Math.floor(tid)); f.className = "navn";
-    f.innerHTML = `<label for="kallenavn"><b>Tiden din kommer på ${TOPPNAVN}!</b> Hvilket kallenavn vil du bruke?</label><div class="rekke"><input id="kallenavn" maxlength="16" required autocomplete="nickname" enterkeyhint="done"><button class="knapp hoved">OK</button></div><small data-om>Alle kan se kallenavnet, så ikke bruk fullt navn.</small>`;
+    f.innerHTML = `<label for="kallenavn"><b>Tiden din kommer på ${TOPPNAVN}!</b> Hvilket kallenavn vil du bruke?</label><div class="rekke"><input id="kallenavn" maxlength="16" required autocomplete="nickname" enterkeyhint="done"><button class="knapp hoved">OK</button></div><small data-om>Alle kan se kallenavnet, så ikke bruk fullt navn.</small><a class="knapp" data-uten href="${neste()[0]}">Ikke registrer navn, ${neste()[1]}</a>`;
     f.elements[0].value = typeof lager.navn === "string" ? lager.navn : "";
     f.onsubmit = async e => { e.preventDefault(); const n = rens(f.elements[0].value).trim().slice(0, 16), ok = f.elements[1], om = $("[data-om]", f); if (!n || ok.disabled) return; lager.navn = n; lagre(); ok.disabled = true; om.textContent = "Sender …";
       const l = await hentTopp(tn, { h: "tid", n, t }); if (!l) { ok.disabled = false; om.textContent = "Lista svarte ikke, så tiden er ikke sendt. Prøv OK en gang til."; return; }
